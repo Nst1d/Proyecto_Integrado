@@ -1,0 +1,25 @@
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*.log
+db.sqlite3
+staticfiles/
+media/
+.coverage
+htmlcov/
+
+# Editor y sistema
+.vscode/
+.claude/
+Thumbs.db
+.DS_Store
