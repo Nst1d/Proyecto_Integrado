@@ -42,6 +42,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'cuentas',
+    'calificaciones',
 ]
 
 MIDDLEWARE = [
@@ -93,6 +95,8 @@ DATABASES = {
         },
     }
 }
+
+TEST_RUNNER = 'config.test_runner.EjecutorPooler'
 
 
 # Password validation
