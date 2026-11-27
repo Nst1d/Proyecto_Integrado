@@ -1,0 +1,4 @@
+# Formato numérico chileno: 64.161.878 y 0,17400052.
+DECIMAL_SEPARATOR = ','
+THOUSAND_SEPARATOR = '.'
+NUMBER_GROUPING = 3

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titulo %}Consultar calificaciones{% endblock %}
+{% block encabezado %}Consultar calificaciones{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+  {% if pagina.object_list %}
+  <div class="tabla" role="region" aria-label="Calificaciones" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Ejercicio</th>
+          <th scope="col">Instrumento</th>
+          <th scope="col">Mercado</th>
+          <th scope="col">Secuencia</th>
+          <th scope="col">Fecha de pago</th>
+          <th scope="col">Origen</th>
+          <th scope="col">Fuente</th>
+          <th scope="col">Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in pagina.object_list %}
+        <tr>
+          <td>{{ c.evento.ejercicio }}</td>
+          <td>{{ c.evento.instrumento.codigo }}</td>
+          <td>{{ c.evento.instrumento.mercado }}</td>
+          <td class="numero">{{ c.evento.secuencia }}</td>
+          <td>{{ c.fecha_pago|date:"d-m-Y"|default:"—" }}</td>
+          <td>{% if c.corredora %}<span class="etiqueta propia">{{ c.corredora }}</span>{% else %}<span class="etiqueta bolsa">Bolsa</span>{% endif %}</td>
+          <td>{{ c.get_fuente_display }}</td>
+          <td><a href="{% url 'calificaciones:detalle' c.pk %}">Ver<span class="oculto"> {{ c.evento }}, {{ c.get_origen_display }}</span></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagina.paginator.num_pages > 1 %}
+  <nav class="paginas" aria-label="Páginas">
+    {% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a href="?pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p>No hay calificaciones para mostrar.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Detalle de calificación{% endblock %}
+{% block encabezado %}Detalle de calificación{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'calificaciones:lista' %}">← Volver a la consulta</a></p>
+<section class="tarjeta">
+  <h2>Antecedentes</h2>
+  <dl>
+    <div><dt>Origen</dt><dd>{% if calificacion.corredora %}{{ calificacion.corredora }}{% else %}Bolsa{% endif %}</dd></div>
+    <div><dt>Instrumento</dt><dd>{{ calificacion.evento.instrumento.codigo }}</dd></div>
+    <div><dt>Mercado</dt><dd>{{ calificacion.evento.instrumento.mercado }}</dd></div>
+    <div><dt>Ejercicio</dt><dd>{{ calificacion.evento.ejercicio }}</dd></div>
+    <div><dt>Secuencia</dt><dd>{{ calificacion.evento.secuencia }}</dd></div>
+    <div><dt>Fecha de pago</dt><dd>{{ calificacion.fecha_pago|date:"d-m-Y"|default:"—" }}</dd></div>
+    <div><dt>Número de dividendo</dt><dd>{{ calificacion.numero_dividendo|default:"—" }}</dd></div>
+    <div><dt>Valor histórico</dt><dd>{% if calificacion.valor_historico is not None %}{{ calificacion.valor_historico|floatformat:"-8g" }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Fuente</dt><dd>{{ calificacion.get_fuente_display }}</dd></div>
+    <div><dt>Descripción</dt><dd>{{ calificacion.descripcion|default:"—" }}</dd></div>
+  </dl>
+</section>
+<section class="tarjeta">
+  <h2>Montos y factores</h2>
+  {% if detalles %}
+  <div class="tabla" role="region" aria-label="Montos y factores" tabindex="0">
+    <table>
+      <thead>
+        <tr><th scope="col">Columna</th><th scope="col" class="numero">Monto</th><th scope="col" class="numero">Factor</th></tr>
+      </thead>
+      <tbody>
+        {% for d in detalles %}
+        <tr>
+          <th scope="row">{{ d.columna }}</th>
+          <td class="numero">{% if d.monto is not None %}{{ d.monto|floatformat:"-8g" }}{% else %}—{% endif %}</td>
+          <td class="numero">{{ d.factor|floatformat:8 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>Esta calificación no tiene factores registrados.</p>
+  {% endif %}
+</section>
+{% endblock %}
