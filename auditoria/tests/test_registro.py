@@ -219,7 +219,7 @@ class InformacionSensibleTests(BaseAuditoria):
                 self.assertEqual(set(detalle), set(CAMPOS_DETALLE))
 
     def test_sin_contrasenas_correos_ni_sesiones(self):
-        self.client.login(username='admin_prueba', password=CLAVE)
+        self.client.force_login(self.admin)
         sesion = self.client.session.session_key
         self.admin.refresh_from_db()
         registro, _ = self.crear(self.corredora_a)

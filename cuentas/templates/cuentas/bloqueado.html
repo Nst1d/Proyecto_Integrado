@@ -1,0 +1,23 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso bloqueado temporalmente · NUAM</title>
+  <link rel="stylesheet" href="{% static 'css/nuam.css' %}">
+</head>
+<body>
+  <div class="acceso">
+    <section class="presentacion">
+      <p class="marca">NUAM<span>Mantenedor de Calificaciones Tributarias</span></p>
+    </section>
+    <main class="formulario">
+      <div class="tarjeta">
+        <h1>Acceso bloqueado temporalmente</h1>
+        <p class="error" role="alert">Se superó el número de intentos permitidos. Espere unos minutos e intente nuevamente.</p>
+        <p><a href="{% url 'cuentas:ingresar' %}">Volver al inicio de sesión</a></p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

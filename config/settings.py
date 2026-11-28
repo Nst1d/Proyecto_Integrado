@@ -11,8 +11,10 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -42,6 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'axes',
     'cuentas',
     'calificaciones',
     'auditoria',
@@ -55,6 +58,15 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Debe ser el último: convierte los bloqueos en la respuesta 429.
+    'axes.middleware.AxesMiddleware',
+]
+
+# El primero rechaza a quien está bloqueado; el segundo autentica. Cubre todo
+# acceso que use authenticate(): la pantalla propia y /admin.
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -144,6 +156,28 @@ LOGIN_URL = 'cuentas:ingresar'
 LOGIN_REDIRECT_URL = 'calificaciones:lista'
 LOGOUT_REDIRECT_URL = 'cuentas:ingresar'
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+# Caducidad por inactividad (D-24, provisional): cada petición renueva el plazo.
+SESSION_COOKIE_AGE = 30 * 60
+SESSION_SAVE_EVERY_REQUEST = True
+
+# Bloqueo de accesos (SEC-17 y SEC-18). Valores provisionales (D-24).
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)  # Nunca None: sería permanente.
+# Se bloquea la pareja usuario + IP, para que otra red no deje fuera a nadie.
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_RESET_ON_SUCCESS = True
+AXES_ENABLE_ACCESS_FAILURE_LOG = True
+AXES_DISABLE_ACCESS_LOG = True  # Los ingresos correctos no se registran.
+AXES_CLIENT_IP_CALLABLE = 'cuentas.seguridad.ip_del_cliente'
+AXES_USERNAME_CALLABLE = 'cuentas.seguridad.nombre_para_bloqueo'
+AXES_LOCKOUT_CALLABLE = 'cuentas.seguridad.respuesta_bloqueo'
+
+# Proxies propios delante de Django. 0 (local) ignora X-Forwarded-For.
+# Debe verificarse el número real antes de cambiarlo.
+NUAM_PROXIES_CONFIABLES = int(os.getenv('NUAM_PROXIES_CONFIABLES', '0'))
+if NUAM_PROXIES_CONFIABLES < 0:
+    raise ImproperlyConfigured('NUAM_PROXIES_CONFIABLES no puede ser negativo.')
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

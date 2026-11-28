@@ -125,6 +125,13 @@ class DemostracionTests(TestCase):
             call_command('cargar_demo', *opciones, stdout=StringIO())
         return clave
 
+    def ingresar(self, usuario, clave):
+        # Por la pantalla real: el bloqueo de accesos exige la petición.
+        self.client.post(
+            reverse('cuentas:ingresar'),
+            {'username': usuario, 'password': clave})
+        self.assertIn('_auth_user_id', self.client.session)
+
     def test_exige_confirmacion(self):
         with self.assertRaises(CommandError):
             self.cargar()
@@ -141,14 +148,13 @@ class DemostracionTests(TestCase):
         self.assertEqual(User.objects.count(), 3)
         self.assertEqual(Corredora.objects.count(), 2)
         self.assertEqual(Calificacion.objects.count(), 4)
-        self.assertTrue(
-            self.client.login(username='demo_corredor_a', password=clave))
+        self.ingresar('demo_corredor_a', clave)
         respuesta = self.client.get(LISTA)
         self.assertEqual(len(respuesta.context['pagina'].object_list), 3)
 
     def test_administrador_de_demostracion_gestiona_usuarios(self):
         clave = self.cargar('--confirmar')
-        self.client.login(username='demo_admin', password=clave)
+        self.ingresar('demo_admin', clave)
         self.assertEqual(
             self.client.get(reverse('admin:auth_user_add')).status_code, 200)
         self.assertFalse(User.objects.get(username='demo_admin').is_superuser)
