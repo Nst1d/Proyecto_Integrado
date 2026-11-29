@@ -189,6 +189,26 @@ if NUAM_PROXIES_CONFIABLES < 0:
 # fila por fila, dentro de un tiempo razonable.
 NUAM_CSV_MAXIMO_BYTES = 2 * 1024 * 1024
 NUAM_CSV_MAXIMO_FILAS = 200
+# Frecuencia (D-25, provisional): archivos guardados por usuario en la ventana.
+NUAM_CSV_LIMITE_CARGAS = 10
+NUAM_CSV_VENTANA = timedelta(minutes=10)
+
+# Producción. Se activa a propósito y no depende de DEBUG: las pruebas y el
+# entorno local funcionan por HTTP.
+CSRF_TRUSTED_ORIGINS = [
+    o for o in os.getenv('NUAM_ORIGENES_CSRF', '').split(',') if o]
+if os.getenv('NUAM_PRODUCCION', 'False') == 'True':
+    if DEBUG:
+        raise ImproperlyConfigured(
+            'Producción no admite DJANGO_DEBUG=True.')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # HSTS es difícil de revertir: empieza en 0 y se sube a propósito.
+    SECURE_HSTS_SECONDS = int(os.getenv('NUAM_HSTS_SEGUNDOS', '0'))
+    # Solo si un proxy propio termina HTTPS y reescribe esta cabecera.
+    if os.getenv('NUAM_PROXY_HTTPS', 'False') == 'True':
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
