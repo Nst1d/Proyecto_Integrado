@@ -1,6 +1,7 @@
 """Lectura de la auditoría para mostrarla (AUD-08). No escribe nada."""
 import re
 import uuid
+from datetime import date
 
 from django import forms
 
@@ -22,6 +23,15 @@ ETIQUETAS = (
     ('valor_historico', 'Valor histórico'), ('descripcion', 'Descripción'),
     ('activa', 'Activa'), ('origen_factores', 'Origen de los factores'),
 )
+# Nombre legible de los códigos guardados; lo desconocido se muestra tal cual.
+NOMBRES = {
+    'origen': dict(Calificacion.Origen.choices),
+    'fuente': dict(Calificacion.Fuente.choices),
+    'origen_factores': {
+        'CALCULADO': 'Calculados desde los montos',
+        'AJUSTADO': 'Calculados y ajustados a mano',
+        'DIRECTO': 'Ingresados directamente'},
+}
 
 
 class FiltroAuditoriaForm(forms.Form):
@@ -99,17 +109,27 @@ def _mostrar(valor):
     return str(valor)
 
 
+def _legible(clave, valor):
+    if clave == 'fecha_pago' and valor:
+        try:
+            return date.fromisoformat(valor).strftime('%d-%m-%Y')
+        except (TypeError, ValueError):
+            return _mostrar(valor)
+    return _mostrar(NOMBRES.get(clave, {}).get(valor, valor))
+
+
 def comparar(anteriores, nuevos):
     """(campos, columnas) con el antes, el después y si cambió."""
-    def fila(nombre, antes, despues):
+    def fila(nombre, antes, despues, clave=None):
+        # El cambio se decide sobre el valor guardado, no sobre su nombre.
         return {
-            'nombre': nombre, 'antes': _mostrar(antes),
-            'despues': _mostrar(despues),
+            'nombre': nombre, 'antes': _legible(clave, antes),
+            'despues': _legible(clave, despues),
             'cambio': anteriores is not None and antes != despues}
 
     previo, actual = anteriores or {}, nuevos or {}
     campos = [
-        fila(etiqueta, previo.get(clave), actual.get(clave))
+        fila(etiqueta, previo.get(clave), actual.get(clave), clave)
         for clave, etiqueta in ETIQUETAS]
     columnas = []
     for numero in COLUMNAS:

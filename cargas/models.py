@@ -91,5 +91,15 @@ class FilaCarga(models.Model):
                 fields=['carga', 'numero'], name='fila_unica_por_carga'),
         ]
 
+    @property
+    def resultado(self):
+        """«Crear» en la vista previa; «Creada» cuando la carga ya se grabó."""
+        if self.carga.estado == CargaCSV.Estado.PENDIENTE:
+            return self.get_accion_display()
+        hechas = {self.Accion.CREAR: 'Creada',
+                  self.Accion.ACTUALIZAR: 'Actualizada',
+                  self.Accion.ERROR: 'No grabada: con error'}
+        return hechas.get(self.accion, self.get_accion_display())
+
     def __str__(self):
         return f'Fila {self.numero}'

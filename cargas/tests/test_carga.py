@@ -366,12 +366,18 @@ class PantallasTests(DatosCarga):
         self.assertContains(pagina, 'Se crearán 1')
         self.assertContains(pagina, 'La secuencia debe ser mayor')
         self.assertContains(pagina, 'Grabar 1 fila')
+        self.assertEqual(
+            [f.resultado for f in pagina.context['filas']],
+            ['Crear', 'Con error'])
         confirmar = reverse('cargas:confirmar', args=[carga.pk])
         self.assertEqual(self.client.post(confirmar).status_code, 400)
         self.assertEqual(self.client.get(confirmar).status_code, 405)
         self.assertFalse(Calificacion.objects.exists())
         final = self.client.post(confirmar, {'confirmo': 'si'}, follow=True)
         self.assertContains(final, 'Carga grabada')
+        self.assertEqual(
+            [f.resultado for f in final.context['filas']],
+            ['Creada', 'No grabada: con error'])
         self.assertContains(final, reverse(
             'calificaciones:detalle', args=[Calificacion.objects.get().pk]))
         repetida = self.client.post(confirmar, {'confirmo': 'si'})

@@ -45,6 +45,21 @@ class ComparacionTests(SimpleTestCase):
         self.assertFalse(any(c['cambio'] for c in campos))
         self.assertEqual(columnas, [])
 
+    def test_codigos_y_fechas_legibles(self):
+        antes = {'origen': 'BOLSA', 'fuente': 'MANUAL', 'fecha_pago': None,
+                 'origen_factores': 'CALCULADO'}
+        despues = {'origen': 'CORREDORA', 'fuente': 'ARCHIVO',
+                   'fecha_pago': '2025-05-15', 'origen_factores': 'OTRO'}
+        campos = {c['nombre']: (c['antes'], c['despues'])
+                  for c in comparar(antes, despues)[0]}
+        self.assertEqual(
+            [campos[n] for n in (
+                'Origen', 'Fuente', 'Fecha de pago',
+                'Origen de los factores')],
+            [('Bolsa', 'Corredora'), ('Manual', 'Archivo'),
+             ('—', '15-05-2025'),
+             ('Calculados desde los montos', 'OTRO')])
+
     def test_referencia_de_carga(self):
         codigo = '3f2b1c9e-0000-4000-8000-000000000001'
         for texto, esperado in (

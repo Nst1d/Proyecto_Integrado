@@ -30,7 +30,7 @@
         {% for f in filas %}
         <tr>
           <th scope="row">{{ f.numero }}</th>
-          <td>{% if f.calificacion_id and not pendiente %}<a href="{% url 'calificaciones:detalle' f.calificacion_id %}">{{ f.get_accion_display }}<span class="oculto"> fila {{ f.numero }}</span></a>{% else %}{{ f.get_accion_display }}{% endif %}</td>
+          <td>{% if f.calificacion_id and not pendiente %}<a href="{% url 'calificaciones:detalle' f.calificacion_id %}">{{ f.resultado }}<span class="oculto"> fila {{ f.numero }}</span></a>{% else %}{{ f.resultado }}{% endif %}</td>
           <td>{{ f.datos.instrumento|default:"—" }}</td>
           <td>{{ f.datos.ejercicio|default:"—"|stringformat:"s" }}</td>
           <td>{{ f.datos.secuencia|default:"—"|stringformat:"s" }}</td>
@@ -46,7 +46,7 @@
   {% csrf_token %}
   <section class="tarjeta confirmacion">
     <h2>Confirmación</h2>
-    <label class="opcion"><input type="checkbox" name="confirmo" value="si"> <span>Revisé la vista previa y quiero grabar las {{ validas }} filas válidas en {{ carga.corredora }}.</span></label>
+    <label class="opcion"><input type="checkbox" name="confirmo" value="si"> <span>Revisé la vista previa y quiero grabar {{ validas }} fila{{ validas|pluralize }} válida{{ validas|pluralize }} en {{ carga.corredora }}.</span></label>
   </section>
   <div class="acciones">
     <a href="{% url 'cargas:inicio' %}">Cancelar</a>
