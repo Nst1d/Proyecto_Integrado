@@ -3,6 +3,7 @@
 CP-12-04 a 06, CP-A-08, CP-R-01, CP-S-02, CP-S-07 y CP-L-01.
 """
 import hashlib
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -11,6 +12,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings, tag
 from django.urls import reverse
+from django.utils import timezone
 
 from auditoria.models import Auditoria
 from calificaciones.models import (
@@ -19,8 +21,8 @@ from calificaciones.servicios import eliminar_calificacion, version_de
 from cargas.lectura import FACTORES, MONTOS, ArchivoRechazado
 from cargas.models import CargaCSV, FilaCarga
 from cargas.servicios import (
-    CargaNoDisponible, CargaNoGrabable, CargaYaGrabada, confirmar_carga,
-    preparar_carga)
+    CargaNoDisponible, CargaNoGrabable, CargaYaGrabada, DemasiadasCargas,
+    confirmar_carga, preparar_carga)
 from cuentas.models import Corredora
 from cuentas.roles import ADMINISTRADOR, CORREDOR
 from cuentas.tests.test_acceso import crear_usuario
@@ -110,6 +112,56 @@ class VistaPreviaTests(DatosCarga):
         with self.assertRaises(PermissionDenied):
             self.confirmar(carga, self.corredor)
         self.assertFalse(Calificacion.objects.exists())
+
+
+@tag('bd')
+@override_settings(
+    NUAM_CSV_LIMITE_CARGAS=2, NUAM_CSV_VENTANA=timedelta(minutes=10))
+class FrecuenciaTests(DatosCarga):
+    def envejecer(self, carga, minutos):
+        CargaCSV.objects.filter(pk=carga.pk).update(
+            creada_en=timezone.now() - timedelta(minutes=minutos))
+
+    def test_rechaza_sin_guardar_e_indica_la_espera(self):
+        primera = self.preparar()
+        self.preparar()
+        self.envejecer(primera, 4)
+        with self.assertRaises(DemasiadasCargas) as capturada:
+            self.preparar()
+        self.assertTrue(350 <= capturada.exception.segundos <= 360)
+        self.assertEqual(CargaCSV.objects.count(), 2)
+
+    def test_la_ventana_libera_cupo(self):
+        primera = self.preparar()
+        self.preparar()
+        self.envejecer(primera, 11)
+        self.preparar()
+        self.assertEqual(CargaCSV.objects.count(), 3)
+
+    def test_cuenta_por_usuario_y_no_impide_confirmar(self):
+        otro = crear_usuario('admin_carga_2', ADMINISTRADOR)
+        carga = self.preparar()
+        self.preparar()
+        self.preparar(usuario=otro)
+        self.confirmar(carga)
+
+    def test_los_rechazados_no_consumen_cupo(self):
+        for _ in range(3):
+            with self.assertRaises(ArchivoRechazado):
+                self.preparar(contenido=b'x')
+        self.preparar()
+
+    def test_pantalla_responde_429_con_reintento(self):
+        self.preparar()
+        self.preparar()
+        self.client.force_login(self.admin)
+        respuesta = self.client.post(INICIO, {
+            'corredora': self.a.pk, 'tipo': MONTOS,
+            'archivo': SimpleUploadedFile('a.csv', archivo(fila()))})
+        self.assertContains(
+            respuesta, 'Alcanzó el máximo de archivos', status_code=429)
+        self.assertTrue(0 < int(respuesta['Retry-After']) <= 600)
+        self.assertEqual(CargaCSV.objects.count(), 2)
 
 
 @tag('bd')

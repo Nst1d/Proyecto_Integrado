@@ -13,8 +13,8 @@ from .lectura import TIPOS, ArchivoRechazado
 from .models import CargaCSV, FilaCarga
 from .plantillas import ejemplo
 from .servicios import (
-    CargaNoDisponible, CargaNoGrabable, CargaYaGrabada, confirmar_carga,
-    preparar_carga)
+    CargaNoDisponible, CargaNoGrabable, CargaYaGrabada, DemasiadasCargas,
+    confirmar_carga, preparar_carga)
 
 RECIENTES = 20
 
@@ -31,6 +31,7 @@ def inicio(request):
     formulario = CargaForm(
         request.POST if enviado else None,
         request.FILES if enviado else None)
+    espera = None
     if enviado and formulario.is_valid():
         archivo = formulario.cleaned_data['archivo']
         try:
@@ -41,13 +42,20 @@ def inicio(request):
                 contenido=archivo.read())
         except (ArchivoRechazado, CargaNoGrabable) as error:
             formulario.add_error('archivo', str(error))
+        except DemasiadasCargas as error:
+            formulario.add_error('archivo', str(error))
+            espera = error.segundos
         else:
             return redirect('cargas:carga', carga.pk)
-    return render(request, 'cargas/inicio.html', {
+    respuesta = render(request, 'cargas/inicio.html', {
         'formulario': formulario, 'cargas': _cargas()[:RECIENTES],
         'tipos': CargaCSV.Tipo.choices,
         'maximo_filas': settings.NUAM_CSV_MAXIMO_FILAS,
         'maximo_kb': settings.NUAM_CSV_MAXIMO_BYTES // 1024})
+    if espera:
+        respuesta.status_code = 429
+        respuesta['Retry-After'] = str(espera)
+    return respuesta
 
 
 def _mostrar(request, carga, error=None, estado=200):

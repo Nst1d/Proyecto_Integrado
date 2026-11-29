@@ -6,15 +6,18 @@ D-09 (se graban solo las filas válidas), D-13 (un registro de la carga y uno
 por calificación afectada) y D-14.
 """
 import hashlib
+import math
 import re
 import uuid
 from datetime import date
 from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models.functions import Now
+from django.utils import timezone
 
 from auditoria.models import Auditoria
 from auditoria.servicios import registrar
@@ -48,6 +51,16 @@ class CargaNoGrabable(Exception):
     """No se grabó nada; el mensaje explica el motivo."""
 
 
+class DemasiadasCargas(Exception):
+    """Se superó la frecuencia permitida; el archivo no se guardó."""
+
+    def __init__(self, segundos):
+        self.segundos = segundos
+        super().__init__(
+            'Alcanzó el máximo de archivos por ahora. Vuelva a intentarlo en'
+            f' {math.ceil(segundos / 60)} min.')
+
+
 def nombre_seguro(nombre):
     """Solo el nombre, sin rutas ni signos que puedan interpretarse."""
     base = re.split(r'[\\/]', str(nombre or ''))[-1]
@@ -72,10 +85,31 @@ def _corredora_activa(corredora_id):
     return corredora
 
 
+def _exigir_frecuencia(usuario):
+    """Limita cuántos archivos guarda un usuario en la ventana (D-25).
+
+    Se llama dentro de la transacción que crea la carga: el bloqueo de la fila
+    del usuario impide que dos subidas simultáneas pasen a la vez.
+    """
+    get_user_model().objects.select_for_update(no_key=True).get(pk=usuario.pk)
+    ahora = timezone.now()
+    ventana = settings.NUAM_CSV_VENTANA
+    limite = settings.NUAM_CSV_LIMITE_CARGAS
+    recientes = list(
+        CargaCSV.objects.filter(
+            usuario=usuario, creada_en__gt=ahora - ventana)
+        .order_by('-creada_en').values_list('creada_en', flat=True)[:limite])
+    if len(recientes) >= limite:
+        # Se libera un cupo cuando la más antigua sale de la ventana.
+        espera = (recientes[-1] + ventana - ahora).total_seconds()
+        raise DemasiadasCargas(max(1, math.ceil(espera)))
+
+
 def preparar_carga(*, usuario, corredora_id, tipo, nombre, contenido):
     """Valida el archivo y guarda la vista previa. No toca calificaciones.
 
-    Lanza `PermissionDenied`, `lectura.ArchivoRechazado` o `CargaNoGrabable`.
+    Lanza `PermissionDenied`, `lectura.ArchivoRechazado`, `CargaNoGrabable`
+    o `DemasiadasCargas`.
     """
     _exigir_administrador(usuario)
     corredora = _corredora_activa(corredora_id)
@@ -108,6 +142,7 @@ def preparar_carga(*, usuario, corredora_id, tipo, nombre, contenido):
         nuevas.append(registro)
 
     with transaction.atomic():
+        _exigir_frecuencia(usuario)
         carga = CargaCSV.objects.create(
             usuario=usuario, corredora=corredora, tipo=tipo,
             nombre=nombre_seguro(nombre), tamano=len(contenido),

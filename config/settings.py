@@ -153,6 +153,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+# Destino de `collectstatic`. Servir estos archivos queda a cargo del servidor
+# de producción (pendiente, docs/12).
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Sesiones (Django Auth)
 LOGIN_URL = 'cuentas:ingresar'

@@ -1,11 +1,13 @@
 """Confirmaciones simultáneas con COMMIT real, en la base temporal."""
-from django.test import TransactionTestCase, tag
+from django.test import TransactionTestCase, override_settings, tag
 
 from auditoria.models import Auditoria
 from calificaciones.models import Calificacion, Instrumento
 from calificaciones.tests.test_ingreso_concurrencia import en_paralelo
 from cargas.lectura import MONTOS
-from cargas.servicios import CargaYaGrabada, confirmar_carga, preparar_carga
+from cargas.models import CargaCSV
+from cargas.servicios import (
+    CargaYaGrabada, DemasiadasCargas, confirmar_carga, preparar_carga)
 from cuentas.models import Corredora
 from cuentas.roles import ADMINISTRADOR
 from cuentas.tests.test_acceso import crear_usuario
@@ -40,3 +42,20 @@ class ConfirmacionSimultaneaTests(TransactionTestCase):
         self.assertEqual(sorted(
             Auditoria.objects.filter(referencia_archivo=carga.referencia)
             .values_list('accion', flat=True)), ['CARGAR', 'CREAR'])
+
+    @override_settings(NUAM_CSV_LIMITE_CARGAS=1)
+    def test_dos_subidas_a_la_vez_respetan_el_limite(self):
+        corredora = Corredora.objects.create(nombre='Límite simultáneo')
+        admin = crear_usuario('admin_limite_simultaneo', ADMINISTRADOR)
+
+        def subir():
+            return preparar_carga(
+                usuario=admin, corredora_id=corredora.pk, tipo=MONTOS,
+                nombre='a.csv',
+                contenido=archivo(fila(instrumento='NO-EXISTE')))
+
+        resultados = en_paralelo(subir, subir)
+        self.assertEqual(
+            sum(isinstance(r, DemasiadasCargas) for r in resultados), 1,
+            resultados)
+        self.assertEqual(CargaCSV.objects.filter(usuario=admin).count(), 1)
