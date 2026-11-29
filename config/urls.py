@@ -10,5 +10,6 @@ urlpatterns = [
     path('cuentas/', include('cuentas.urls')),
     path('calificaciones/', include('calificaciones.urls')),
     path('cargas/', include('cargas.urls')),
+    path('auditoria/', include('auditoria.urls')),
     path('admin/', admin.site.urls),
 ]

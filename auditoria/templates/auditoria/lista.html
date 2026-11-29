@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titulo %}Auditoría{% endblock %}
+{% block encabezado %}Auditoría{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+  <h2>Filtros</h2>
+  {% if filtros.errors %}
+  <div class="error" role="alert">
+    <p>No se puede buscar. Revise:</p>
+    <ul>
+      {% for campo in filtros %}{% for error in campo.errors %}<li>{{ campo.label }}: {{ error }}</li>{% endfor %}{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <form class="filtros" method="get" action="{% url 'auditoria:lista' %}">
+    {% for campo in filtros.visible_fields %}
+    <div class="campo">
+      <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+      {{ campo }}
+      {% if campo.help_text %}<p class="ayuda" id="{{ campo.id_for_label }}_helptext">{{ campo.help_text }}</p>{% endif %}
+      {% for error in campo.errors %}<p class="mensaje-error" id="{{ campo.id_for_label }}_error">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    {% for campo in filtros.hidden_fields %}{{ campo }}{% endfor %}
+    <div class="acciones">
+      <a href="{% url 'auditoria:lista' %}">Limpiar filtros</a>
+      <button type="submit">Buscar</button>
+    </div>
+  </form>
+</section>
+{% if valida %}
+<section class="tarjeta" aria-labelledby="registros">
+  <h2 id="registros">Registros</h2>
+  {% if pagina.object_list %}
+  <p class="resumen">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}, del más reciente al más antiguo. La auditoría no se puede modificar ni eliminar.</p>
+  <div class="tabla" role="region" aria-label="Registros de auditoría" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Fecha y hora</th>
+          <th scope="col">Usuario</th>
+          <th scope="col">Operación</th>
+          <th scope="col">Registro afectado</th>
+          <th scope="col">Corredora afectada</th>
+          <th scope="col">Fuente</th>
+          <th scope="col">Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in pagina.object_list %}
+        <tr>
+          <td>{{ r.fecha_hora|date:"d-m-Y H:i:s" }}</td>
+          <td>{{ r.usuario_nombre }}</td>
+          <td>{{ r.get_accion_display }}</td>
+          <td>{% if r.valores_nuevos %}{{ r.valores_nuevos.instrumento }} · {{ r.valores_nuevos.ejercicio }} · {{ r.valores_nuevos.secuencia }}{% else %}Carga de archivo{% endif %}</td>
+          <td>{% if r.corredora_afectada_nombre %}{{ r.corredora_afectada_nombre }}{% elif r.valores_nuevos.origen == 'BOLSA' %}Bolsa{% else %}—{% endif %}</td>
+          <td>{{ r.get_fuente_display }}</td>
+          <td><a href="{% url 'auditoria:registro' r.pk %}">Ver<span class="oculto"> {{ r.get_accion_display }} del {{ r.fecha_hora|date:"d-m-Y H:i:s" }}</span></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagina.paginator.num_pages > 1 %}
+  <nav class="paginas" aria-label="Páginas">
+    {% if pagina.has_previous %}<a href="?{% if consulta %}{{ consulta }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a href="?{% if consulta %}{{ consulta }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p role="status">No se encontraron registros de auditoría para esos filtros.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

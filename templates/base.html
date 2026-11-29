@@ -18,6 +18,7 @@
           {% if rol == 'Administrador' %}
           <li><a href="{% url 'calificaciones:ingresar' %}"{% if request.resolver_match.url_name == 'ingresar' and request.resolver_match.app_name == 'calificaciones' %} aria-current="page"{% endif %}>Ingresar calificación</a></li>
           <li><a href="{% url 'cargas:inicio' %}"{% if request.resolver_match.app_name == 'cargas' %} aria-current="page"{% endif %}>Carga masiva</a></li>
+          <li><a href="{% url 'auditoria:lista' %}"{% if request.resolver_match.app_name == 'auditoria' %} aria-current="page"{% endif %}>Auditoría</a></li>
           {% endif %}
           {% if rol == 'Administrador' and user.is_staff %}
           <li><a href="{% url 'admin:index' %}">Usuarios y corredoras</a></li>

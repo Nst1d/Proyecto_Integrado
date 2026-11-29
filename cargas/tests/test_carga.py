@@ -393,7 +393,7 @@ class PantallasTests(DatosCarga):
 
     def test_enlaces_solo_para_el_administrador(self):
         lista = reverse('calificaciones:lista')
-        enlaces = [INICIO]
+        enlaces = [INICIO, reverse('auditoria:lista')]
         for enlace in enlaces:
             self.assertContains(self.client.get(lista), f'href="{enlace}"')
         self.client.force_login(self.corredor)
