@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'cuentas',
     'calificaciones',
     'auditoria',
+    'cargas',
 ]
 
 MIDDLEWARE = [
@@ -179,6 +180,11 @@ AXES_LOCKOUT_CALLABLE = 'cuentas.seguridad.respuesta_bloqueo'
 NUAM_PROXIES_CONFIABLES = int(os.getenv('NUAM_PROXIES_CONFIABLES', '0'))
 if NUAM_PROXIES_CONFIABLES < 0:
     raise ImproperlyConfigured('NUAM_PROXIES_CONFIABLES no puede ser negativo.')
+
+# Carga CSV (D-10, provisional). El límite de filas mantiene la grabación,
+# fila por fila, dentro de un tiempo razonable.
+NUAM_CSV_MAXIMO_BYTES = 2 * 1024 * 1024
+NUAM_CSV_MAXIMO_FILAS = 200
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

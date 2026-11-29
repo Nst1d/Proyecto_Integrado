@@ -148,3 +148,8 @@ a.boton.peligro { background: var(--blanco); color: #8a1c1c; border: 1px solid #
   .formulario { padding: 1rem; }
   main, .encabezado, footer { padding-left: 1rem; padding-right: 1rem; }
 }
+
+/* Carga masiva: los motivos largos pueden ocupar varias lineas. */
+td.motivos { white-space: normal; min-width: 16rem; }
+td.motivos .mensaje-error { display: block; }
+dd { word-break: break-word; }

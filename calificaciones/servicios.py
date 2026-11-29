@@ -183,8 +183,11 @@ def _validar_valores(montos, factores):
 def crear_calificacion(
         *, usuario, instrumento_id, corredora_id, ejercicio, secuencia,
         factores, montos=None, fecha_pago=None, numero_dividendo='',
-        valor_historico=None, descripcion=''):
-    """Crea una calificación manual con sus 30 detalles y su auditoría.
+        valor_historico=None, descripcion='', referencia_archivo=''):
+    """Crea una calificación con sus 30 detalles y su auditoría.
+
+    Con `referencia_archivo` (carga CSV) la fuente es «Archivo»; sin ella,
+    «Manual».
 
     `montos` {columna: valor} o None si los factores se ingresan directamente.
     `factores` {columna: valor} son los revisados por la persona: pueden
@@ -202,6 +205,7 @@ def crear_calificacion(
 
     montos_validos, factores_validos = _validar_valores(montos, factores)
 
+    fuente = _fuente(referencia_archivo)
     clave = {'instrumento': instrumento, **numeros}
     try:
         with transaction.atomic():
@@ -212,7 +216,7 @@ def crear_calificacion(
             calificacion = Calificacion.objects.create(
                 evento=evento, corredora=corredora,
                 origen=Calificacion.Origen.CORREDORA,
-                fuente=Calificacion.Fuente.MANUAL, **datos)
+                fuente=fuente, **datos)
             DetalleFactor.objects.bulk_create(
                 DetalleFactor(
                     calificacion=calificacion, columna=columna,
@@ -222,7 +226,8 @@ def crear_calificacion(
                 for columna in COLUMNAS)
             registrar(
                 usuario=usuario, accion=Auditoria.Accion.CREAR,
-                fuente=Calificacion.Fuente.MANUAL, calificacion=calificacion)
+                fuente=fuente, calificacion=calificacion,
+                referencia_archivo=referencia_archivo)
     except IntegrityError as error:
         # Otra transacción grabó lo mismo entre la comprobación y la escritura.
         if RESTRICCION_UNICA not in str(error):
@@ -230,6 +235,45 @@ def crear_calificacion(
         raise CalificacionDuplicada(
             buscar_activa(corredora=corredora, **clave)) from error
     return calificacion
+
+
+def _fuente(referencia_archivo):
+    return (Calificacion.Fuente.ARCHIVO if referencia_archivo
+            else Calificacion.Fuente.MANUAL)
+
+
+def _diferencias(calificacion, datos, montos, factores):
+    """(detalles cambiados, detalles nuevos, si hay algún cambio real)."""
+    existentes = {d.columna: d for d in calificacion.detalles.all()}
+    sin_monto = all(d.monto is None for d in existentes.values())
+    nuevos, cambiados = [], []
+    for columna in COLUMNAS:
+        monto = None if montos is None else montos[columna]
+        factor = factores[columna]
+        detalle = existentes.get(columna)
+        if detalle is None:
+            nuevos.append(DetalleFactor(
+                calificacion=calificacion, columna=columna,
+                monto=monto, factor=factor))
+        elif (detalle.monto, detalle.factor) != (monto, factor):
+            detalle.monto, detalle.factor = monto, factor
+            cambiados.append(detalle)
+    # Completar con ceros una columna que no estaba no es un cambio.
+    vacio = None if sin_monto else Decimal(0)
+    completa = [
+        d for d in nuevos if (d.monto, d.factor) != (vacio, Decimal(0))]
+    hay = bool(cambiados or completa or any(
+        getattr(calificacion, campo) != valor
+        for campo, valor in datos.items()))
+    return cambiados, nuevos, hay
+
+
+def hay_cambios(calificacion, datos, montos, factores):
+    """Si grabar estos valores cambiaría algo. No escribe ni los valida.
+
+    Modifica los detalles en memoria: usar un objeto que no se vaya a grabar.
+    """
+    return _diferencias(calificacion, datos, montos, factores)[2]
 
 
 def _bloquear(calificacion_id, version):
@@ -253,8 +297,11 @@ def _bloquear(calificacion_id, version):
 def modificar_calificacion(
         *, usuario, calificacion_id, version, factores, montos=None,
         fecha_pago=None, numero_dividendo='', valor_historico=None,
-        descripcion=''):
+        descripcion='', referencia_archivo=''):
     """Modifica montos, factores y antecedentes libres, con su auditoría.
+
+    Con `referencia_archivo` (carga CSV) la calificación pasa a fuente
+    «Archivo»; la auditoría conserva la anterior.
 
     No recibe los campos que identifican la calificación (D-07): corredora,
     instrumento (y su mercado), ejercicio y secuencia. Los datos editables son
@@ -277,28 +324,9 @@ def modificar_calificacion(
 
     with transaction.atomic():
         calificacion = _bloquear(calificacion_id, version)
-        existentes = {d.columna: d for d in calificacion.detalles.all()}
-        sin_monto = all(d.monto is None for d in existentes.values())
-        nuevos, cambiados = [], []
-        for columna in COLUMNAS:
-            monto = (None if montos_validos is None
-                     else montos_validos[columna])
-            factor = factores_validos[columna]
-            detalle = existentes.get(columna)
-            if detalle is None:
-                nuevos.append(DetalleFactor(
-                    calificacion=calificacion, columna=columna,
-                    monto=monto, factor=factor))
-            elif (detalle.monto, detalle.factor) != (monto, factor):
-                detalle.monto, detalle.factor = monto, factor
-                cambiados.append(detalle)
-        # Completar con ceros una columna que no estaba no es un cambio.
-        vacio = None if sin_monto else Decimal(0)
-        completa = [
-            d for d in nuevos if (d.monto, d.factor) != (vacio, Decimal(0))]
-        if not (cambiados or completa or any(
-                getattr(calificacion, campo) != valor
-                for campo, valor in datos.items())):
+        cambiados, nuevos, hay = _diferencias(
+            calificacion, datos, montos_validos, factores_validos)
+        if not hay:
             raise SinCambios
 
         antes = capturar(calificacion)
@@ -306,11 +334,15 @@ def modificar_calificacion(
         DetalleFactor.objects.bulk_create(nuevos)
         for campo, valor in datos.items():
             setattr(calificacion, campo, valor)
-        calificacion.save(update_fields=[*datos, 'modificada_en'])
+        campos = [*datos, 'modificada_en']
+        if referencia_archivo:
+            calificacion.fuente = _fuente(referencia_archivo)
+            campos.append('fuente')
+        calificacion.save(update_fields=campos)
         registrar(
             usuario=usuario, accion=Auditoria.Accion.MODIFICAR,
-            fuente=Calificacion.Fuente.MANUAL, calificacion=calificacion,
-            anterior=antes)
+            fuente=_fuente(referencia_archivo), calificacion=calificacion,
+            anterior=antes, referencia_archivo=referencia_archivo)
     return calificacion
 
 

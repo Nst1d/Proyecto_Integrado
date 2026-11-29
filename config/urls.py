@@ -9,5 +9,6 @@ urlpatterns = [
     path('', RedirectView.as_view(pattern_name='calificaciones:lista')),
     path('cuentas/', include('cuentas.urls')),
     path('calificaciones/', include('calificaciones.urls')),
+    path('cargas/', include('cargas.urls')),
     path('admin/', admin.site.urls),
 ]

@@ -250,7 +250,8 @@ class UnicaPuertaDeEscrituraTests(SimpleTestCase):
 
     def archivos(self):
         raiz = Path(settings.BASE_DIR)
-        for app in ('auditoria', 'calificaciones', 'config', 'cuentas'):
+        apps = ('auditoria', 'calificaciones', 'cargas', 'config', 'cuentas')
+        for app in apps:
             for ruta in (raiz / app).rglob('*.py'):
                 relativa = ruta.relative_to(raiz).as_posix()
                 if '/tests/' not in relativa and '/migrations/' not in relativa:

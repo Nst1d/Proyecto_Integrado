@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Carga masiva{% endblock %}
+{% block encabezado %}Carga masiva{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+  <h2>Antes de subir</h2>
+  <p>Máximo {{ maximo_filas }} filas y {{ maximo_kb }} KB. Use el formato del archivo de ejemplo: no cambie el encabezado y escriba 0 en las columnas que no apliquen.</p>
+  <ul>
+    {% for valor, nombre in tipos %}<li><a href="{% url 'cargas:plantilla' valor|lower %}">Descargar ejemplo de {{ nombre|lower }}</a></li>{% endfor %}
+  </ul>
+</section>
+{% if formulario.errors %}
+<div class="error" role="alert" tabindex="-1" id="resumen-errores">
+  <p>No se puede revisar el archivo:</p>
+  <ul>{% for campo in formulario %}{% for e in campo.errors %}<li><a href="#{{ campo.id_for_label }}">{{ campo.label }}: {{ e }}</a></li>{% endfor %}{% endfor %}</ul>
+</div>
+{% endif %}
+<form method="post" enctype="multipart/form-data" class="ingreso" novalidate>
+  {% csrf_token %}
+  <section class="tarjeta">
+    <h2>Subir archivo</h2>
+    <div class="rejilla">
+      {% for campo in formulario %}{% include "calificaciones/ingreso/campo.html" %}{% endfor %}
+    </div>
+  </section>
+  <div class="acciones"><button type="submit">Revisar archivo</button></div>
+</form>
+<section class="tarjeta">
+  <h2>Cargas recientes</h2>
+  {% if cargas %}
+  <div class="tabla">
+    <table>
+      <thead><tr><th scope="col">Archivo</th><th scope="col">Corredora</th><th scope="col">Tipo</th><th scope="col">Subida</th><th scope="col">Usuario</th><th scope="col">Estado</th></tr></thead>
+      <tbody>
+        {% for c in cargas %}
+        <tr>
+          <th scope="row"><a href="{% url 'cargas:carga' c.pk %}">{{ c.nombre }}</a></th>
+          <td>{{ c.corredora }}</td><td>{{ c.get_tipo_display }}</td>
+          <td>{{ c.creada_en|date:"d-m-Y H:i" }}</td><td>{{ c.usuario }}</td>
+          <td>{{ c.get_estado_display }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p>Todavía no hay cargas.</p>{% endif %}
+</section>
+<script src="{% static 'js/ingreso.js' %}" defer></script>
+{% endblock %}
