@@ -17,6 +17,8 @@ from cuentas.roles import ADMINISTRADOR, CORREDOR
 from cuentas.tests.test_acceso import crear_usuario
 
 LISTA = reverse('calificaciones:lista')
+# Filtros obligatorios (D-21) que abarcan los datos de estas pruebas.
+BUSQUEDA = {'mercado': 'ACN', 'origen': 'TODOS', 'ejercicio': '2025'}
 
 
 def detalle_de(calificacion):
@@ -49,11 +51,12 @@ class ConsultaTests(TestCase):
 
     def visibles(self, usuario):
         self.client.force_login(usuario)
-        return set(self.client.get(LISTA).context['pagina'].object_list)
+        respuesta = self.client.get(LISTA, BUSQUEDA)
+        return set(respuesta.context['pagina'].object_list)
 
     def test_corredor_ve_lo_propio_y_la_bolsa(self):
-        self.assertEqual(
-            self.visibles(self.usuario_a), {self.de_bolsa, self.de_a})
+        # D-04: la propia del mismo evento reemplaza a la de la Bolsa.
+        self.assertEqual(self.visibles(self.usuario_a), {self.de_a})
         self.assertEqual(
             self.visibles(self.usuario_b), {self.de_bolsa, self.de_b})
 
@@ -65,7 +68,7 @@ class ConsultaTests(TestCase):
     def test_parametros_en_la_url_no_amplian_el_acceso(self):
         self.client.force_login(self.usuario_b)
         respuesta = self.client.get(
-            LISTA, {'corredora': self.a.pk, 'pagina': 'x'})
+            LISTA, {**BUSQUEDA, 'corredora': self.a.pk, 'pagina': 'x'})
         self.assertNotIn(
             self.de_a, respuesta.context['pagina'].object_list)
 
@@ -111,7 +114,7 @@ class ConsultaTests(TestCase):
         for secuencia in range(10010, 10040):
             self.registro(secuencia)
         self.client.force_login(self.admin)
-        pagina = self.client.get(LISTA).context['pagina']
+        pagina = self.client.get(LISTA, BUSQUEDA).context['pagina']
         self.assertEqual(len(pagina.object_list), 25)
         self.assertEqual(pagina.paginator.num_pages, 2)
 
@@ -149,8 +152,9 @@ class DemostracionTests(TestCase):
         self.assertEqual(Corredora.objects.count(), 2)
         self.assertEqual(Calificacion.objects.count(), 4)
         self.ingresar('demo_corredor_a', clave)
-        respuesta = self.client.get(LISTA)
-        self.assertEqual(len(respuesta.context['pagina'].object_list), 3)
+        respuesta = self.client.get(LISTA, BUSQUEDA)
+        # 10001 propia (reemplaza a la de la Bolsa, D-04) y 10002 de la Bolsa.
+        self.assertEqual(len(respuesta.context['pagina'].object_list), 2)
 
     def test_administrador_de_demostracion_gestiona_usuarios(self):
         clave = self.cargar('--confirmar')

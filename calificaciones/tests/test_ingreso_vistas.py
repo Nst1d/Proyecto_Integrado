@@ -263,7 +263,10 @@ class MontosTests(Asistente):
         final = self.client.get(respuesta.url)
         self.assertContains(final, 'registrada en la auditoría')
         self.assertContains(final, 'Calculado')
-        self.assertContains(self.client.get(LISTA), 'INSTR-01')
+        lista = self.client.get(LISTA, {
+            'mercado': calificacion.evento.instrumento.mercado,
+            'origen': 'TODOS', 'ejercicio': calificacion.evento.ejercicio})
+        self.assertContains(lista, final.request['PATH_INFO'])
 
     def test_redondeo_excedido_exige_ajuste_manual(self):
         """CP-A-03 y D-05: no se compensa."""

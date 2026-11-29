@@ -359,8 +359,10 @@ class EliminacionPantallaTests(Pantallas):
         self.assertFalse(self.actual().activa)
         self.assertEqual(
             Auditoria.objects.filter(accion='ELIMINAR').count(), 1)
-        lista = self.client.get(LISTA)
+        lista = self.client.get(LISTA, {
+            'mercado': 'ACN', 'origen': 'TODOS', 'ejercicio': '2025'})
         self.assertContains(lista, 'Calificación eliminada')
+        self.assertContains(lista, 'No se encontraron registros')
         self.assertNotContains(lista, self.detalle)
 
     def test_doble_envio(self):

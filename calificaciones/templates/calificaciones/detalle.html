@@ -2,7 +2,7 @@
 {% block titulo %}Detalle de calificación{% endblock %}
 {% block encabezado %}Detalle de calificación{% endblock %}
 {% block contenido %}
-<p><a href="{% url 'calificaciones:lista' %}">← Volver a la consulta</a></p>
+<p><a href="{{ ruta_consulta }}">← Volver a la consulta</a></p>
 {% if rol == 'Administrador' %}
   {% if proteccion %}
   <p class="aviso">{{ proteccion }}</p>

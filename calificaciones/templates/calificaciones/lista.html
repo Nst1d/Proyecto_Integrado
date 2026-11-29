@@ -2,47 +2,93 @@
 {% block titulo %}Consultar calificaciones{% endblock %}
 {% block encabezado %}Consultar calificaciones{% endblock %}
 {% block contenido %}
+{% if rol == 'Administrador' %}
+<div class="acciones barra">
+  <a class="boton" href="{% url 'calificaciones:ingresar' %}">Ingresar calificación</a>
+</div>
+{% endif %}
 <section class="tarjeta">
-  {% if pagina.object_list %}
-  <div class="tabla" role="region" aria-label="Calificaciones" tabindex="0">
-    <table>
+  <h2>Filtros</h2>
+  {% if filtros.errors %}
+  <div class="error" role="alert">
+    <p>No se puede buscar. Revise:</p>
+    <ul>
+      {% for campo in filtros %}{% for error in campo.errors %}<li><a href="#{{ campo.id_for_label }}">{{ campo.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <form class="filtros" method="get" action="{% url 'calificaciones:lista' %}">
+    {% for campo in filtros %}
+    <div class="campo">
+      <label for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} <span class="obligatorio" aria-hidden="true">*</span>{% else %} (opcional){% endif %}</label>
+      {{ campo }}
+      {% if campo.help_text %}<p class="ayuda" id="{{ campo.id_for_label }}_helptext">{{ campo.help_text }}</p>{% endif %}
+      {% for error in campo.errors %}<p class="mensaje-error" id="{{ campo.id_for_label }}_error">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    <div class="acciones">
+      <a href="{% url 'calificaciones:lista' %}">Limpiar filtros</a>
+      <button type="submit">Buscar</button>
+    </div>
+  </form>
+</section>
+{% if consulta %}{# Una página vacía es falsa: se pregunta por la búsqueda. #}
+<section class="tarjeta resultados" aria-labelledby="resultados">
+  <h2 id="resultados">Resultados</h2>
+  {% if filas %}
+  <p class="resumen">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}. Los factores 8 a 37 se ven desplazando la tabla.</p>
+  <div class="tabla grilla-caja" role="region" aria-label="Calificaciones y factores" tabindex="0">
+    <table class="grilla">
       <thead>
         <tr>
-          <th scope="col">Ejercicio</th>
-          <th scope="col">Instrumento</th>
-          <th scope="col">Mercado</th>
-          <th scope="col">Secuencia</th>
-          <th scope="col">Fecha de pago</th>
+          <th scope="col" class="fija fija-1"><span class="celda"><abbr title="Ejercicio">Ejer.</abbr></span></th>
+          <th scope="col" class="fija fija-2"><span class="celda"><abbr title="Instrumento">Instr.</abbr></span></th>
+          <th scope="col" class="fija fija-3"><span class="celda"><abbr title="Secuencia">Sec.</abbr></span></th>
           <th scope="col">Origen</th>
+          <th scope="col">Acciones</th>
+          {% for columna in columnas %}<th scope="col" class="numero">F{{ columna }}</th>{% endfor %}
+          <th scope="col">Mercado</th>
+          <th scope="col">Fecha de pago</th>
+          <th scope="col">Dividendo</th>
           <th scope="col">Fuente</th>
-          <th scope="col">Detalle</th>
         </tr>
       </thead>
       <tbody>
-        {% for c in pagina.object_list %}
-        <tr>
-          <td>{{ c.evento.ejercicio }}</td>
-          <td>{{ c.evento.instrumento.codigo }}</td>
-          <td>{{ c.evento.instrumento.mercado }}</td>
-          <td class="numero">{{ c.evento.secuencia }}</td>
-          <td>{{ c.fecha_pago|date:"d-m-Y"|default:"—" }}</td>
+        {% for fila in filas %}{% with c=fila.calificacion %}
+        <tr class="{% if c.corredora %}propia{% else %}bolsa{% endif %}">
+          <td class="fija fija-1"><span class="celda">{{ c.evento.ejercicio }}</span></td>
+          <th scope="row" class="fija fija-2"><span class="celda">{{ c.evento.instrumento.codigo }}</span></th>
+          <td class="fija fija-3"><span class="celda">{{ c.evento.secuencia }}</span></td>
           <td>{% if c.corredora %}<span class="etiqueta propia">{{ c.corredora }}</span>{% else %}<span class="etiqueta bolsa">Bolsa</span>{% endif %}</td>
+          <td class="enlaces">
+            <a href="{% url 'calificaciones:detalle' c.pk %}">Ver<span class="oculto"> {{ c.evento }}, {{ c.get_origen_display }}</span></a>
+            {% if fila.editable %}
+            <a href="{% url 'calificaciones:modificar' c.pk %}">Modificar<span class="oculto"> {{ c.evento }}</span></a>
+            <a class="peligro" href="{% url 'calificaciones:eliminar' c.pk %}">Eliminar<span class="oculto"> {{ c.evento }}</span></a>
+            {% endif %}
+          </td>
+          {% for factor in fila.factores %}<td class="numero">{{ factor|floatformat:8 }}</td>{% endfor %}
+          <td>{{ c.evento.instrumento.mercado }}</td>
+          <td>{{ c.fecha_pago|date:"d-m-Y"|default:"—" }}</td>
+          <td>{{ c.numero_dividendo|default:"—" }}</td>
           <td>{{ c.get_fuente_display }}</td>
-          <td><a href="{% url 'calificaciones:detalle' c.pk %}">Ver<span class="oculto"> {{ c.evento }}, {{ c.get_origen_display }}</span></a></td>
         </tr>
-        {% endfor %}
+        {% endwith %}{% endfor %}
       </tbody>
     </table>
   </div>
   {% if pagina.paginator.num_pages > 1 %}
   <nav class="paginas" aria-label="Páginas">
-    {% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    {% if pagina.has_previous %}<a href="?{{ consulta }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
     <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
-    {% if pagina.has_next %}<a href="?pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+    {% if pagina.has_next %}<a href="?{{ consulta }}&amp;pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
   </nav>
   {% endif %}
   {% else %}
-  <p>No hay calificaciones para mostrar.</p>
+  <p role="status">No se encontraron registros para los filtros seleccionados</p>
   {% endif %}
 </section>
+{% elif not filtros.is_bound %}
+<p class="aviso">Elija mercado, origen y ejercicio, y presione «Buscar».</p>
+{% endif %}
 {% endblock %}

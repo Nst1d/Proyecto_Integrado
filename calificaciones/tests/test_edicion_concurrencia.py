@@ -80,6 +80,35 @@ class EdicionConCommitTests(TransactionTestCase):
         self.assertEqual(
             asiento.valores_nuevos['detalles']['8']['factor'], f'{factor:f}')
 
+    def test_el_segundo_cambio_parte_de_lo_que_dejo_el_primero(self):
+        """AUDP-03: dos conexiones; la rechazada recarga y vuelve a grabar."""
+        version = self.preparar()
+        rechazos = []
+
+        def con_recarga(factor):
+            try:
+                return self.modificar(version, factor)
+            except ConflictoEdicion as conflicto:
+                rechazos.append(conflicto)
+                nueva = version_de(
+                    Calificacion.objects.get(pk=self.calificacion.pk))
+                return self.modificar(nueva, factor)
+
+        resultados = self.a_la_vez(
+            lambda: con_recarga('0.5'), lambda: con_recarga('0.3'))
+        self.assertTrue(
+            all(isinstance(r, Calificacion) for r in resultados), resultados)
+        self.assertEqual(len(rechazos), 1)
+        primero, segundo = self.registros('MODIFICAR').order_by('fecha_hora')
+        self.assertEqual(
+            primero.valores_anteriores['detalles']['8']['factor'],
+            '0.60000000')
+        self.assertEqual(
+            segundo.valores_anteriores, primero.valores_nuevos)
+        factor = self.calificacion.detalles.get(columna=8).factor
+        self.assertEqual(
+            segundo.valores_nuevos['detalles']['8']['factor'], f'{factor:f}')
+
     def test_modificar_y_eliminar_a_la_vez(self):
         version = self.preparar()
         resultados = self.a_la_vez(

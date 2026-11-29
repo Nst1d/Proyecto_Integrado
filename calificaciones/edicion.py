@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from cuentas.permisos import requiere_administrador
 
+from .filtros import ruta_de_consulta
 from .formularios import METODO_FACTORES, METODO_MONTOS, AntecedentesForm
 from .ingreso import Asistente
 from .models import Calificacion
@@ -250,7 +251,7 @@ def eliminar(request, pk):
                 request,
                 'Calificación eliminada. El registro se conserva y la'
                 ' operación quedó en la auditoría.')
-            return redirect('calificaciones:lista')
+            return redirect(ruta_de_consulta(request))
     factores = {
         columna: factor
         for columna, (_, factor) in detalles_de(calificacion).items()}
