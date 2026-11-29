@@ -4,7 +4,7 @@ La usan el cálculo y, más adelante, el ingreso, la edición y la carga
 CSV. No depende de vistas, formularios ni modelos.
 
 Una columna que no se entrega vale 0 (C11 p.12). Un valor entregado pero
-vacío es un error. Los supuestos están en D-17 y D-22
+vacío es un error. Los supuestos están en D-16, D-17 y D-22
 (docs/02_dudas_y_decisiones.md).
 """
 import re
@@ -22,6 +22,10 @@ CONTEXTO = Context(prec=60)
 # Dígitos ASCII, con coma o punto decimal (C12 p.11). No admite separador
 # de miles, exponente, NaN ni infinito.
 _NUMERO = re.compile(r'-?[0-9]+(?:[.,][0-9]+)?')
+_ENTERO = re.compile(r'[0-9]{1,10}')
+# D-22: un separador seguido de exactamente 3 cifras. Solo para montos.
+_AMBIGUO = re.compile(
+    r'-?([0-9]+)[.,]([0-9]{%d})' % reglas.CIFRAS_AMBIGUAS)
 
 _CERO = Decimal(0).scaleb(-reglas.FACTOR_DECIMALES)
 
@@ -44,8 +48,21 @@ def formatear(valor):
     return f'{valor:.{reglas.FACTOR_DECIMALES}f}'.replace('.', ',')
 
 
-def _a_decimal(valor):
-    """Convierte texto, entero o Decimal. Nunca float."""
+def _rechazar_ambiguo(texto):
+    coincidencia = _AMBIGUO.fullmatch(texto)
+    if coincidencia:
+        entero, cifras = coincidencia.groups()
+        raise ValueError(
+            f'«{texto}» es ambiguo. Si son miles, escriba {entero}{cifras};'
+            f' si son decimales, escriba {entero},{cifras}0.')
+
+
+def _a_decimal(valor, es_monto=False):
+    """Convierte texto, entero o Decimal. Nunca float.
+
+    `es_monto` aplica la regla D-22 al texto escrito por una persona; un
+    Decimal ya interpretado no se vuelve a juzgar.
+    """
     if isinstance(valor, str):
         texto = valor.strip()
         if not texto:
@@ -53,6 +70,8 @@ def _a_decimal(valor):
         if not _NUMERO.fullmatch(texto):
             raise ValueError(
                 'No es un número válido (sin separador de miles).')
+        if es_monto:
+            _rechazar_ambiguo(texto)
         return Decimal(texto.replace(',', '.'))
     if isinstance(valor, bool) or not isinstance(valor, (int, Decimal)):
         raise ValueError(
@@ -63,9 +82,9 @@ def _a_decimal(valor):
     return numero
 
 
-def _normalizar_valor(valor, digitos, decimales):
+def _normalizar_valor(valor, digitos, decimales, es_monto=False):
     """Valor no negativo que cabe en NUMERIC(digitos, decimales)."""
-    numero = _a_decimal(valor)
+    numero = _a_decimal(valor, es_monto)
     if numero < 0:
         raise ValueError('No puede ser negativo.')
     limite = Decimal(1).scaleb(digitos - decimales)
@@ -78,7 +97,7 @@ def _normalizar_valor(valor, digitos, decimales):
     return ajustado.copy_abs()
 
 
-def _normalizar(valores, nombre, digitos, decimales):
+def _normalizar(valores, nombre, digitos, decimales, es_monto=False):
     """Devuelve las 30 columnas (8 a 37) o informa todos los errores."""
     errores = {}
     resultado = dict.fromkeys(COLUMNAS, _CERO)
@@ -91,7 +110,7 @@ def _normalizar(valores, nombre, digitos, decimales):
                 continue
             try:
                 resultado[columna] = _normalizar_valor(
-                    valor, digitos, decimales)
+                    valor, digitos, decimales, es_monto)
             except ValueError as error:
                 errores[columna] = str(error)
     if errores:
@@ -105,7 +124,42 @@ def _normalizar(valores, nombre, digitos, decimales):
 def normalizar_montos(montos):
     """Montos {columna: valor} validados, como Decimal."""
     return _normalizar(
-        montos, 'montos', reglas.MONTO_DIGITOS, reglas.MONTO_DECIMALES)
+        montos, 'montos', reglas.MONTO_DIGITOS, reglas.MONTO_DECIMALES,
+        es_monto=True)
+
+
+def normalizar_monto(valor):
+    """Un monto suelto (valor histórico). Lanza `ValueError`."""
+    with localcontext(CONTEXTO):
+        return _normalizar_valor(
+            valor, reglas.MONTO_DIGITOS, reglas.MONTO_DECIMALES,
+            es_monto=True)
+
+
+def _entero(valor):
+    texto = str(valor).strip()
+    if isinstance(valor, (bool, float)) or not _ENTERO.fullmatch(texto):
+        raise ValueError('Escriba un número entero, sin puntos ni comas.')
+    return int(texto)
+
+
+def validar_ejercicio(valor):
+    """Año de 4 cifras (provisional, D-16). Lanza `ValueError`."""
+    ejercicio = _entero(valor)
+    if not reglas.EJERCICIO_MINIMO <= ejercicio <= reglas.EJERCICIO_MAXIMO:
+        raise ValueError('Escriba el año con 4 cifras.')
+    return ejercicio
+
+
+def validar_secuencia(valor):
+    """Entero mayor que 10000 (D-06). Lanza `ValueError`."""
+    secuencia = _entero(valor)
+    if secuencia <= reglas.SECUENCIA_MAYOR_QUE:
+        raise ValueError(
+            f'La secuencia debe ser mayor que {reglas.SECUENCIA_MAYOR_QUE}.')
+    if secuencia > reglas.SECUENCIA_MAXIMA:
+        raise ValueError('La secuencia es demasiado grande.')
+    return secuencia
 
 
 def normalizar_factores(factores):

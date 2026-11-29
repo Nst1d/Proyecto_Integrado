@@ -34,12 +34,25 @@ def puede_consultar(usuario):
     return rol == CORREDOR and corredora_de(usuario) is not None
 
 
-def requiere_consulta(vista):
-    """Exige sesión y un rol habilitado; evita que la página quede en caché."""
+def puede_administrar(usuario):
+    """Solo el Administrador crea, modifica o elimina calificaciones."""
+    return rol_de(usuario) == ADMINISTRADOR
+
+
+def _exigir(permiso, vista):
+    """Exige sesión y el permiso; evita que la página quede en caché."""
     @wraps(vista)
     def protegida(request, *args, **kwargs):
-        if not puede_consultar(request.user):
+        if not permiso(request.user):
             raise PermissionDenied
         return vista(request, *args, **kwargs)
 
     return never_cache(login_required(protegida))
+
+
+def requiere_consulta(vista):
+    return _exigir(puede_consultar, vista)
+
+
+def requiere_administrador(vista):
+    return _exigir(puede_administrar, vista)

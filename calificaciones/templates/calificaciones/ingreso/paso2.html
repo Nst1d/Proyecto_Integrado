@@ -1,0 +1,27 @@
+{% extends "calificaciones/ingreso/base.html" %}
+{% block paso %}
+<input type="hidden" name="paso" value="2">
+<section class="tarjeta">
+  <h2>Paso 2: montos de las columnas 8 a 37</h2>
+  <p>Deje en blanco las columnas que no aplican: valen 0. <strong>No use separador de miles.</strong></p>
+  <dl class="ejemplos">
+    <div><dt>Correcto</dt><dd><code>192770580</code> · <code>1500,5</code> · <code>0,1250</code></dd></div>
+    <div><dt>Se rechaza</dt><dd><code>192.770.580</code> · <code>192.770</code> · <code>1,000</code></dd></div>
+  </dl>
+  <p class="ayuda">Un punto o coma seguido de exactamente 3 cifras es ambiguo. Para decimales así, agregue un cero: <code>192,7700</code>.</p>
+  {% for titulo, campos in grupos %}
+  <fieldset>
+    <legend>{{ titulo }}</legend>
+    <div class="columnas">
+      {% for campo in campos %}
+        {% include "calificaciones/ingreso/campo.html" %}
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+</section>
+<div class="acciones">
+  <button type="submit" name="accion" value="atras" class="secundario" formnovalidate>Volver</button>
+  <button type="submit" name="accion" value="siguiente">Calcular factores</button>
+</div>
+{% endblock %}

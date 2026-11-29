@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 
+from calificaciones.calculo import columnas_ajustadas, referencia_de_calculo
 from calificaciones.models import Calificacion
 from cuentas.models import Perfil
 
@@ -27,6 +28,7 @@ CAMPOS_CALIFICACION = (
     'instrumento', 'mercado', 'ejercicio', 'secuencia', 'corredora_id',
     'corredora', 'origen', 'fuente', 'fecha_pago', 'numero_dividendo',
     'valor_historico', 'descripcion', 'activa', 'detalles',
+    'origen_factores', 'factores_calculados_ajustados',
 )
 CAMPOS_DETALLE = ('monto', 'factor')
 
@@ -78,9 +80,30 @@ def _leer(calificacion):
         raise ErrorAuditoria('La calificación no existe en la base.')
 
 
+def _origen_factores(filas):
+    """D-18: distingue factores calculados, ajustados y directos.
+
+    Se deduce en el servidor de lo grabado. De cada columna ajustada se
+    conserva además el factor que daba el cálculo.
+    """
+    if not filas:
+        return None, {}
+    calculados = referencia_de_calculo(
+        {columna: monto for columna, monto, _ in filas})
+    if calculados is None:
+        return 'DIRECTO', {}
+    ajustadas = columnas_ajustadas(
+        calculados, {columna: factor for columna, _, factor in filas})
+    return ('AJUSTADO' if ajustadas else 'CALCULADO'), {
+        str(columna): _texto(calculados[columna]) for columna in ajustadas}
+
+
 def _valores(actual):
     evento = actual.evento
     corredora = actual.corredora
+    filas = list(actual.detalles.order_by('columna')
+                 .values_list('columna', 'monto', 'factor'))
+    origen_factores, ajustes = _origen_factores(filas)
     return {
         'instrumento': evento.instrumento.codigo,
         'mercado': evento.instrumento.mercado,
@@ -98,8 +121,9 @@ def _valores(actual):
         'activa': actual.activa,
         'detalles': {
             str(columna): {'monto': _texto(monto), 'factor': _texto(factor)}
-            for columna, monto, factor in actual.detalles
-            .order_by('columna').values_list('columna', 'monto', 'factor')},
+            for columna, monto, factor in filas},
+        'origen_factores': origen_factores,
+        'factores_calculados_ajustados': ajustes,
     }
 
 

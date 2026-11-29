@@ -28,3 +28,14 @@ REDONDEO_FACTOR = ROUND_HALF_UP
 # Es amplia para no redondear valores al guardarlos.
 MONTO_DIGITOS = 24
 MONTO_DECIMALES = 8
+
+# PROVISIONAL (D-22): en montos, un separador seguido de exactamente estas
+# cifras se rechaza, porque «192.770» podría querer decir 192770.
+CIFRAS_AMBIGUAS = 3
+
+# PROVISIONAL (D-16): el ejercicio es un año escrito con 4 cifras.
+EJERCICIO_MINIMO = 1000
+EJERCICIO_MAXIMO = 9999
+
+# Límite de la columna entera de la base.
+SECUENCIA_MAXIMA = 2147483647

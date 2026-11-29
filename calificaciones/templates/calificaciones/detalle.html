@@ -24,7 +24,7 @@
   <div class="tabla" role="region" aria-label="Montos y factores" tabindex="0">
     <table>
       <thead>
-        <tr><th scope="col">Columna</th><th scope="col" class="numero">Monto</th><th scope="col" class="numero">Factor</th></tr>
+        <tr><th scope="col">Columna</th><th scope="col" class="numero">Monto</th><th scope="col" class="numero">Factor</th><th scope="col">Origen del factor</th></tr>
       </thead>
       <tbody>
         {% for d in detalles %}
@@ -32,6 +32,7 @@
           <th scope="row">{{ d.columna }}</th>
           <td class="numero">{% if d.monto is not None %}{{ d.monto|floatformat:"-8g" }}{% else %}—{% endif %}</td>
           <td class="numero">{{ d.factor|floatformat:8 }}</td>
+          <td>{% if not con_calculo %}Directo{% elif d.origen_factor == 'Ajustado' %}<span class="etiqueta ajuste">Ajustado</span> (calculado: {{ d.calculado|floatformat:8 }}){% else %}Calculado{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

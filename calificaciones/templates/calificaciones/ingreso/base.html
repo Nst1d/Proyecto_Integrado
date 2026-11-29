@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{% if form.errors %}Revise los datos · {% endif %}Ingresar calificación{% endblock %}
+{% block encabezado %}Ingresar calificación{% endblock %}
+{% block contenido %}
+<nav aria-label="Progreso del ingreso">
+  <ol class="pasos">
+    {% for p in pasos %}
+    <li class="{% if p.actual %}actual{% elif p.hecho %}hecho{% elif p.omitido %}omitido{% endif %}"{% if p.actual %} aria-current="step"{% endif %}>
+      <span class="numero-paso">{{ p.numero }}</span>
+      <span>{{ p.nombre }}{% if p.hecho %}<span class="oculto"> (completado)</span>{% endif %}{% if p.omitido %} <small>(no aplica)</small>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+
+{% for aviso in avisos %}<p class="aviso" role="status">{{ aviso }}</p>{% endfor %}
+
+{% if form.errors %}
+<div class="error" role="alert" tabindex="-1" id="resumen-errores">
+  <p><strong>No se puede continuar. Revise:</strong></p>
+  <ul>
+    {% for mensaje in form.non_field_errors %}<li>{{ mensaje }}{% if existente %} <a href="{% url 'calificaciones:detalle' existente.pk %}">Ver el registro existente</a>.{% endif %}</li>{% endfor %}
+    {% for campo in form %}{% for mensaje in campo.errors %}
+    <li><a href="#{{ campo.id_for_label|default:'id_metodo_0' }}">{{ campo.label }}</a>: {{ mensaje }}</li>
+    {% endfor %}{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="post" action="{% url 'calificaciones:ingresar' %}" class="ingreso" novalidate>
+  {% csrf_token %}
+  {# Primer botón del formulario: la tecla Intro avanza y nunca retrocede ni graba. #}
+  <button type="submit" name="accion" value="siguiente" class="oculto" tabindex="-1" aria-hidden="true">Continuar</button>
+  {% for nombre, valor in ocultos %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">
+  {% endfor %}
+  {% block paso %}{% endblock %}
+</form>
+<script src="{% static 'js/ingreso.js' %}" defer></script>
+{% endblock %}

@@ -14,7 +14,10 @@
       {% if rol %}
       <nav aria-label="Menú principal">
         <ul>
-          <li><a href="{% url 'calificaciones:lista' %}"{% if request.resolver_match.app_name == 'calificaciones' %} aria-current="page"{% endif %}>Consultar calificaciones</a></li>
+          <li><a href="{% url 'calificaciones:lista' %}"{% if request.resolver_match.app_name == 'calificaciones' and request.resolver_match.url_name != 'ingresar' %} aria-current="page"{% endif %}>Consultar calificaciones</a></li>
+          {% if rol == 'Administrador' %}
+          <li><a href="{% url 'calificaciones:ingresar' %}"{% if request.resolver_match.url_name == 'ingresar' and request.resolver_match.app_name == 'calificaciones' %} aria-current="page"{% endif %}>Ingresar calificación</a></li>
+          {% endif %}
           {% if rol == 'Administrador' and user.is_staff %}
           <li><a href="{% url 'admin:index' %}">Usuarios y corredoras</a></li>
           {% endif %}
@@ -35,8 +38,11 @@
         <p class="usuario">{{ user.get_username }}{% if rol %} · {{ rol }}{% endif %}{% if mi_corredora %} · {{ mi_corredora }}{% endif %}</p>
         {% endif %}
       </div>
-      <main id="contenido">{% block contenido %}{% endblock %}</main>
-      <footer>Proyecto académico NUAM · datos ficticios</footer>
+      <main id="contenido">
+        {% for mensaje in messages %}<p class="{% if mensaje.tags == 'success' %}exito{% else %}aviso{% endif %}" role="status">{{ mensaje }}</p>{% endfor %}
+        {% block contenido %}{% endblock %}
+      </main>
+      <footer>Proyecto académico NUAM · datos ficticios{% if base_de_pruebas %} · <strong>BASE DE PRUEBAS TEMPORAL</strong>{% endif %}</footer>
     </div>
   </div>
 </body>

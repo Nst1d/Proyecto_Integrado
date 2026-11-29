@@ -56,3 +56,27 @@ def calcular_factores(montos):
         raise ErrorValidacion(
             f'Factores fuera de rango en las columnas: {columnas}.', errores)
     return factores
+
+
+def referencia_de_calculo(montos):
+    """Factores que da el cálculo para los montos de un registro.
+
+    `montos` es {columna: Decimal o None}. Devuelve None si no hay con qué
+    calcular (factores ingresados directamente).
+    """
+    presentes = {
+        columna: monto for columna, monto in montos.items()
+        if monto is not None}
+    if not presentes:
+        return None
+    try:
+        return calcular_factores(presentes)
+    except ErrorValidacion:
+        return None
+
+
+def columnas_ajustadas(calculados, factores):
+    """Columnas cuyo factor difiere del calculado. Ausente vale 0."""
+    return sorted(
+        columna for columna in calculados
+        if factores.get(columna, Decimal(0)) != calculados[columna])
