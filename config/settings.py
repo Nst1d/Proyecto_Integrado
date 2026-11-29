@@ -59,6 +59,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'config.errores.BaseNoDisponibleMiddleware',
     # Debe ser el último: convierte los bloqueos en la respuesta 429.
     'axes.middleware.AxesMiddleware',
 ]

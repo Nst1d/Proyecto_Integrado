@@ -1,9 +1,18 @@
 {% extends "base.html" %}
+{% load static %}
 {% block titulo %}Página no encontrada{% endblock %}
 {% block encabezado %}Página no encontrada{% endblock %}
 {% block contenido %}
 <section class="tarjeta">
   <p>La página o el registro solicitado no está disponible.</p>
-  <p><a href="/">Volver al inicio</a></p>
+  <p><a id="volver" class="boton" href="/">Volver al inicio</a></p>
+  {% url 'calificaciones:lista' as inicio %}{% if request.path != inicio %}{# Sin bucle si el inicio también falla. #}
+  <div id="redireccion" class="aviso" hidden>
+    <p>Volverá al inicio en <strong data-segundos>5</strong> segundos.</p>
+    <button type="button">Cancelar redirección</button>
+  </div>
+  <p id="redireccion-estado" class="ayuda" role="status"></p>
+  <script src="{% static 'js/redireccion.js' %}" defer></script>
+  {% endif %}
 </section>
 {% endblock %}
