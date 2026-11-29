@@ -4,8 +4,10 @@ No se prueba el rol de ejecución nuam_app: todavía no existe.
 """
 from django.contrib import admin
 from django.contrib.auth.models import Permission
+from django.core.exceptions import PermissionDenied
 from django.core.management.color import no_style
 from django.db import IntegrityError, connection, models, transaction
+from django.test import RequestFactory
 from django.urls import get_resolver
 
 from auditoria.models import Auditoria, RegistroInmutable
@@ -73,9 +75,19 @@ class AplicacionTests(Base):
                 content_type__app_label='auditoria')
                 .values_list('codename', flat=True)),
             ['view_auditoria'])
-        self.assertNotIn(
-            'auditoria',
-            ' '.join(str(p.pattern) for p in get_resolver().url_patterns))
+        # Desde AUD-08 existe la consulta: solo estas dos rutas, cerradas a
+        # quien no es Administrador. El 405 ante escrituras: test_consulta.
+        [rutas] = [
+            p for p in get_resolver().url_patterns
+            if 'auditoria' in str(p.pattern)]
+        self.assertEqual(
+            {str(p.pattern): p.name for p in rutas.url_patterns},
+            {'': 'lista', '<uuid:pk>/': 'registro'})
+        pedido = RequestFactory().post('/auditoria/')
+        pedido.user = self.corredor_b
+        for ruta in rutas.url_patterns:
+            with self.assertRaises(PermissionDenied):
+                ruta.callback(pedido)
 
 
 class BaseDeDatosTests(Base):
