@@ -3,6 +3,16 @@
 {% block encabezado %}Detalle de calificación{% endblock %}
 {% block contenido %}
 <p><a href="{% url 'calificaciones:lista' %}">← Volver a la consulta</a></p>
+{% if rol == 'Administrador' %}
+  {% if proteccion %}
+  <p class="aviso">{{ proteccion }}</p>
+  {% else %}
+  <div class="acciones barra">
+    <a class="boton peligro" href="{% url 'calificaciones:eliminar' calificacion.pk %}">Eliminar</a>
+    <a class="boton" href="{% url 'calificaciones:modificar' calificacion.pk %}">Modificar</a>
+  </div>
+  {% endif %}
+{% endif %}
 <section class="tarjeta">
   <h2>Antecedentes</h2>
   <dl>
@@ -16,6 +26,7 @@
     <div><dt>Valor histórico</dt><dd>{% if calificacion.valor_historico is not None %}{{ calificacion.valor_historico|floatformat:"-8g" }}{% else %}—{% endif %}</dd></div>
     <div><dt>Fuente</dt><dd>{{ calificacion.get_fuente_display }}</dd></div>
     <div><dt>Descripción</dt><dd>{{ calificacion.descripcion|default:"—" }}</dd></div>
+    <div><dt>Última modificación</dt><dd>{{ calificacion.modificada_en|date:"d-m-Y H:i" }}</dd></div>
   </dl>
 </section>
 <section class="tarjeta">

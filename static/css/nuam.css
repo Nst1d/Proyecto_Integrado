@@ -41,7 +41,8 @@ footer { padding: 1rem 1.5rem; color: var(--suave); font-size: .85rem; }
 .tarjeta { background: var(--blanco); border-radius: .6rem; padding: 1.25rem; margin-bottom: 1rem; }
 button { min-height: 2.75rem; padding: .6rem 1.2rem; border: 0; border-radius: .4rem; background: var(--azul); color: var(--blanco); font: inherit; font-weight: 600; cursor: pointer; }
 
-.tabla { overflow-x: auto; }
+/* relative: las etiquetas ocultas (absolute) quedan dentro del desplazamiento. */
+.tabla { position: relative; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .6rem .75rem; border-bottom: 1px solid var(--borde); text-align: left; white-space: nowrap; }
 thead th { background: #e8eef8; }
@@ -102,6 +103,10 @@ div.error a { color: inherit; }
 .acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .75rem; }
 button.secundario { background: var(--blanco); color: var(--azul-oscuro); border: 1px solid var(--azul); }
 button.oculto { min-height: 0; padding: 0; }
+.barra { margin-bottom: 1rem; }
+a.boton { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .6rem 1.2rem; border-radius: .4rem; background: var(--azul); color: var(--blanco); font-weight: 600; text-decoration: none; }
+button.peligro { background: #a31d1d; }
+a.boton.peligro { background: var(--blanco); color: #8a1c1c; border: 1px solid #8a1c1c; }
 
 @media (max-width: 48rem) {
   .acciones { flex-direction: column-reverse; align-items: stretch; text-align: center; }

@@ -17,6 +17,7 @@
     <div><dt>Ingreso</dt><dd>{% if con_montos %}Por montos{% else %}Factores directos{% endif %}</dd></div>
   </dl>
 </section>
+{% if modificando %}{% include "calificaciones/edicion/cambios.html" %}{% endif %}
 <section class="tarjeta">
   <h2>Paso 3: factores</h2>
   {% if con_montos %}
@@ -68,13 +69,13 @@
 {% if puede_confirmar %}
 <section class="tarjeta confirmacion">
   <h2>Confirmación</h2>
-  <p>Se grabará para <strong>{{ datos.corredora }}</strong>: {{ datos.instrumento.codigo }}, ejercicio {{ datos.ejercicio }}, secuencia {{ datos.secuencia }}. La operación queda en la auditoría.</p>
-  <label class="opcion"><input type="checkbox" name="confirmo" value="si"> <span>Revisé los datos y los factores, y quiero grabarlos.</span></label>
+  <p>{% if modificando %}Se modificará la calificación de{% else %}Se grabará para{% endif %} <strong>{{ datos.corredora }}</strong>: {{ datos.instrumento.codigo }}, ejercicio {{ datos.ejercicio }}, secuencia {{ datos.secuencia }}. La operación queda en la auditoría.</p>
+  <label class="opcion"><input type="checkbox" name="confirmo" value="si"> <span>{% if modificando %}Revisé los cambios y quiero guardarlos.{% else %}Revisé los datos y los factores, y quiero grabarlos.{% endif %}</span></label>
 </section>
 {% endif %}
 <div class="acciones">
   <button type="submit" name="accion" value="atras" class="secundario" formnovalidate>Volver</button>
   <button type="submit" name="accion" value="siguiente" class="secundario">{% if puede_confirmar %}Actualizar revisión{% else %}Revisar factores{% endif %}</button>
-  {% if puede_confirmar %}<button type="submit" name="accion" value="grabar">Confirmar y grabar</button>{% endif %}
+  {% if puede_confirmar %}<button type="submit" name="accion" value="grabar">{% if modificando %}Confirmar modificación{% else %}Confirmar y grabar{% endif %}</button>{% endif %}
 </div>
 {% endblock %}

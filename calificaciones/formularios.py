@@ -21,24 +21,9 @@ class InstrumentoChoiceField(forms.ModelChoiceField):
         return f'{instrumento.codigo} · mercado {instrumento.mercado}'
 
 
-class DatosForm(forms.Form):
-    """Paso 1: antecedentes."""
+class AntecedentesForm(forms.Form):
+    """Antecedentes que se pueden escribir al ingresar y al modificar."""
 
-    corredora = forms.ModelChoiceField(
-        queryset=Corredora.objects.filter(activa=True),
-        empty_label='Seleccione una corredora')
-    instrumento = InstrumentoChoiceField(
-        queryset=Instrumento.objects.filter(activo=True)
-        .order_by('mercado', 'codigo'),
-        empty_label='Seleccione un instrumento')
-    ejercicio = forms.CharField(
-        max_length=4,
-        widget=forms.TextInput(attrs={'inputmode': 'numeric'}),
-        help_text='Año con 4 cifras. Ejemplo: 2025.')
-    secuencia = forms.CharField(
-        label='Secuencia de evento', max_length=10,
-        widget=forms.TextInput(attrs={'inputmode': 'numeric'}),
-        help_text='Entero mayor que 10000, sin puntos. Ejemplo: 10001.')
     fecha_pago = forms.DateField(
         label='Fecha de pago', required=False,
         widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'))
@@ -68,16 +53,37 @@ class DatosForm(forms.Form):
             raise forms.ValidationError(str(error))
         return valor
 
+    def clean_valor_historico(self):
+        if not self.cleaned_data['valor_historico']:
+            return ''
+        return self._validar('valor_historico', normalizar_monto)
+
+
+class DatosForm(AntecedentesForm):
+    """Paso 1 del ingreso: identificación y antecedentes."""
+
+    field_order = ['corredora', 'instrumento', 'ejercicio', 'secuencia']
+
+    corredora = forms.ModelChoiceField(
+        queryset=Corredora.objects.filter(activa=True),
+        empty_label='Seleccione una corredora')
+    instrumento = InstrumentoChoiceField(
+        queryset=Instrumento.objects.filter(activo=True)
+        .order_by('mercado', 'codigo'),
+        empty_label='Seleccione un instrumento')
+    ejercicio = forms.CharField(
+        max_length=4,
+        widget=forms.TextInput(attrs={'inputmode': 'numeric'}),
+        help_text='Año con 4 cifras. Ejemplo: 2025.')
+    secuencia = forms.CharField(
+        label='Secuencia de evento', max_length=10,
+        widget=forms.TextInput(attrs={'inputmode': 'numeric'}),
+        help_text='Entero mayor que 10000, sin puntos. Ejemplo: 10001.')
     def clean_ejercicio(self):
         return self._validar('ejercicio', validar_ejercicio)
 
     def clean_secuencia(self):
         return self._validar('secuencia', validar_secuencia)
-
-    def clean_valor_historico(self):
-        if not self.cleaned_data['valor_historico']:
-            return ''
-        return self._validar('valor_historico', normalizar_monto)
 
     def clean(self):
         datos = super().clean()

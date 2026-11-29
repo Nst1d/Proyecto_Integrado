@@ -1,0 +1,29 @@
+<section class="tarjeta">
+  <h2>Cambios respecto de lo guardado</h2>
+  {% if quita_montos %}<p class="aviso">Al pasar a factores directos se dejan de guardar los montos. Los anteriores quedan en la auditoría.</p>{% endif %}
+  {% if not hay_cambios %}
+    {% if suma is not None and not suma_excedida %}<p role="status">Todavía no hay cambios: no hay nada que guardar.</p>{% else %}<p>Corrija los factores para ver los cambios.</p>{% endif %}
+  {% else %}
+  <p>Suma de factores 8 a 19: antes <strong>{{ suma_anterior }}</strong>, ahora <strong>{{ suma }}</strong>.</p>
+  {% if cambios %}
+  <div class="tabla" role="region" aria-label="Antecedentes modificados" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Dato</th><th scope="col">Antes</th><th scope="col">Después</th></tr></thead>
+      <tbody>
+        {% for c in cambios %}<tr><th scope="row">{{ c.campo }}</th><td>{{ c.antes }}</td><td>{{ c.despues }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if columnas_cambiadas %}
+  <div class="tabla" role="region" aria-label="Columnas modificadas" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Columna</th><th scope="col" class="numero">Monto antes</th><th scope="col" class="numero">Monto después</th><th scope="col" class="numero">Factor antes</th><th scope="col" class="numero">Factor después</th></tr></thead>
+      <tbody>
+        {% for c in columnas_cambiadas %}<tr><th scope="row">{{ c.columna }}</th><td class="numero">{{ c.monto_antes }}</td><td class="numero">{{ c.monto_despues }}</td><td class="numero">{{ c.factor_antes }}</td><td class="numero">{{ c.factor_despues }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% endif %}
+</section>

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
-{% block titulo %}{% if form.errors %}Revise los datos · {% endif %}Ingresar calificación{% endblock %}
-{% block encabezado %}Ingresar calificación{% endblock %}
+{% block titulo %}{% if form.errors %}Revise los datos · {% endif %}{{ titulo }}{% endblock %}
+{% block encabezado %}{{ titulo }}{% endblock %}
 {% block contenido %}
-<nav aria-label="Progreso del ingreso">
+<nav aria-label="Progreso">
   <ol class="pasos">
     {% for p in pasos %}
     <li class="{% if p.actual %}actual{% elif p.hecho %}hecho{% elif p.omitido %}omitido{% endif %}"{% if p.actual %} aria-current="step"{% endif %}>
@@ -28,7 +28,7 @@
 </div>
 {% endif %}
 
-<form method="post" action="{% url 'calificaciones:ingresar' %}" class="ingreso" novalidate>
+<form method="post" action="{{ accion_url }}" class="ingreso" novalidate>
   {% csrf_token %}
   {# Primer botón del formulario: la tecla Intro avanza y nunca retrocede ni graba. #}
   <button type="submit" name="accion" value="siguiente" class="oculto" tabindex="-1" aria-hidden="true">Continuar</button>

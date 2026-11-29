@@ -4,13 +4,16 @@ Cada operación verifica el permiso, valida en el servidor, escribe y registra
 la auditoría dentro de la misma transacción. Las vistas, y más adelante la
 carga CSV, no escriben calificaciones por su cuenta.
 """
+import hashlib
+import json
 import uuid
+from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 
 from auditoria.models import Auditoria
-from auditoria.servicios import registrar
+from auditoria.servicios import capturar, registrar
 from cuentas.models import Corredora
 from cuentas.permisos import puede_administrar
 
@@ -44,6 +47,65 @@ class CalificacionDuplicada(Exception):
         self.existente = existente
 
 
+class ConflictoEdicion(Exception):
+    """El registro cambió desde que la persona lo abrió."""
+
+    MENSAJE = (
+        'La calificación cambió desde que la abrió. No se grabó nada: vuelva'
+        ' a cargarla y revise los datos actuales.')
+
+    def __init__(self):
+        super().__init__(self.MENSAJE)
+
+
+class SinCambios(Exception):
+    MENSAJE = 'No hay cambios respecto de lo guardado. No se grabó nada.'
+
+    def __init__(self):
+        super().__init__(self.MENSAJE)
+
+
+class CalificacionNoDisponible(Exception):
+    """No existe o ya fue eliminada."""
+
+
+def motivo_de_proteccion(calificacion):
+    """Por qué no se puede modificar ni eliminar, o None si se puede."""
+    if (calificacion.origen != Calificacion.Origen.CORREDORA
+            or calificacion.corredora is None):
+        return ('Los registros de la Bolsa no se modifican ni se eliminan'
+                ' (D-03).')
+    if not calificacion.corredora.activa:
+        return 'La corredora de este registro está inactiva.'
+    return None
+
+
+def detalles_de(calificacion):
+    """{columna: (monto o None, factor)} de lo grabado."""
+    return {
+        columna: (monto, factor) for columna, monto, factor in
+        calificacion.detalles.values_list('columna', 'monto', 'factor')}
+
+
+def version_de(calificacion):
+    """Huella del estado grabado, para detectar cambios ajenos."""
+    def texto(valor):
+        return None if valor is None else str(valor)
+
+    estado = [
+        calificacion.activa,
+        calificacion.modificada_en.isoformat(),
+        texto(calificacion.fecha_pago),
+        calificacion.numero_dividendo,
+        texto(calificacion.valor_historico),
+        calificacion.descripcion,
+        [[columna, texto(monto), texto(factor)]
+         for columna, (monto, factor)
+         in sorted(detalles_de(calificacion).items())],
+    ]
+    return hashlib.sha256(json.dumps(estado).encode()).hexdigest()
+
+
 def buscar_activa(instrumento, ejercicio, secuencia, corredora):
     """La calificación activa de ese evento y corredora, o None."""
     return Calificacion.objects.filter(
@@ -73,12 +135,6 @@ def _antecedentes(instrumento_id, corredora_id, ejercicio, secuencia,
     if corredora is None:
         errores['corredora'] = 'Seleccione una corredora activa.'
 
-    datos = {
-        'fecha_pago': fecha_pago or None,
-        'numero_dividendo': (numero_dividendo or '').strip(),
-        'valor_historico': None,
-        'descripcion': (descripcion or '').strip(),
-    }
     numeros = {}
     for campo, valor, funcion in (
             ('ejercicio', ejercicio, validar_ejercicio),
@@ -87,6 +143,22 @@ def _antecedentes(instrumento_id, corredora_id, ejercicio, secuencia,
             numeros[campo] = funcion(valor)
         except ValueError as error:
             errores[campo] = str(error)
+    datos = _datos_libres(
+        errores, fecha_pago, numero_dividendo, valor_historico, descripcion)
+    if errores:
+        raise ErrorIngreso(errores)
+    return instrumento, corredora, numeros, datos
+
+
+def _datos_libres(errores, fecha_pago, numero_dividendo, valor_historico,
+                  descripcion):
+    """Antecedentes que no identifican la calificación (D-07)."""
+    datos = {
+        'fecha_pago': fecha_pago or None,
+        'numero_dividendo': (numero_dividendo or '').strip(),
+        'valor_historico': None,
+        'descripcion': (descripcion or '').strip(),
+    }
     if valor_historico not in (None, ''):
         try:
             datos['valor_historico'] = normalizar_monto(valor_historico)
@@ -95,9 +167,17 @@ def _antecedentes(instrumento_id, corredora_id, ejercicio, secuencia,
     maximo = Calificacion._meta.get_field('numero_dividendo').max_length
     if len(datos['numero_dividendo']) > maximo:
         errores['numero_dividendo'] = f'Admite hasta {maximo} caracteres.'
-    if errores:
-        raise ErrorIngreso(errores)
-    return instrumento, corredora, numeros, datos
+    return datos
+
+
+def _validar_valores(montos, factores):
+    """Misma validación para ingresar y modificar (CAL-05)."""
+    montos_validos = None
+    if montos is not None:
+        montos_validos = normalizar_montos(montos)
+        # Exige un divisor distinto de 0 y factores representables.
+        calcular_factores(montos_validos)
+    return montos_validos, validar_factores(factores)
 
 
 def crear_calificacion(
@@ -120,12 +200,7 @@ def crear_calificacion(
         instrumento_id, corredora_id, ejercicio, secuencia, fecha_pago,
         numero_dividendo, valor_historico, descripcion)
 
-    montos_validos = None
-    if montos is not None:
-        montos_validos = normalizar_montos(montos)
-        # Exige un divisor distinto de 0 y factores representables.
-        calcular_factores(montos_validos)
-    factores_validos = validar_factores(factores)
+    montos_validos, factores_validos = _validar_valores(montos, factores)
 
     clave = {'instrumento': instrumento, **numeros}
     try:
@@ -154,4 +229,106 @@ def crear_calificacion(
             raise
         raise CalificacionDuplicada(
             buscar_activa(corredora=corredora, **clave)) from error
+    return calificacion
+
+
+def _bloquear(calificacion_id, version):
+    """Bloquea la fila hasta el fin de la transacción y comprueba que se pueda
+    escribir sobre ella y que siga como la vio la persona."""
+    calificacion = _buscar_por_id(
+        Calificacion.objects.select_for_update(of=('self',))
+        .select_related('evento__instrumento', 'corredora')
+        .filter(activa=True), calificacion_id)
+    if calificacion is None:
+        raise CalificacionNoDisponible(
+            'La calificación no existe o ya fue eliminada.')
+    motivo = motivo_de_proteccion(calificacion)
+    if motivo:
+        raise PermissionDenied(motivo)
+    if version != version_de(calificacion):
+        raise ConflictoEdicion
+    return calificacion
+
+
+def modificar_calificacion(
+        *, usuario, calificacion_id, version, factores, montos=None,
+        fecha_pago=None, numero_dividendo='', valor_historico=None,
+        descripcion=''):
+    """Modifica montos, factores y antecedentes libres, con su auditoría.
+
+    No recibe los campos que identifican la calificación (D-07): corredora,
+    instrumento (y su mercado), ejercicio y secuencia. Los datos editables son
+    propios de la calificación, no del evento compartido.
+
+    `version` es `version_de()` del registro que la persona revisó. Lanza
+    `PermissionDenied`, `CalificacionNoDisponible`, `ConflictoEdicion`,
+    `SinCambios`, `ErrorIngreso` o `validaciones.ErrorValidacion`. Si algo
+    falla, no cambia nada.
+    """
+    if not puede_administrar(usuario):
+        raise PermissionDenied(
+            'Solo el Administrador modifica calificaciones.')
+    errores = {}
+    datos = _datos_libres(
+        errores, fecha_pago, numero_dividendo, valor_historico, descripcion)
+    if errores:
+        raise ErrorIngreso(errores)
+    montos_validos, factores_validos = _validar_valores(montos, factores)
+
+    with transaction.atomic():
+        calificacion = _bloquear(calificacion_id, version)
+        existentes = {d.columna: d for d in calificacion.detalles.all()}
+        sin_monto = all(d.monto is None for d in existentes.values())
+        nuevos, cambiados = [], []
+        for columna in COLUMNAS:
+            monto = (None if montos_validos is None
+                     else montos_validos[columna])
+            factor = factores_validos[columna]
+            detalle = existentes.get(columna)
+            if detalle is None:
+                nuevos.append(DetalleFactor(
+                    calificacion=calificacion, columna=columna,
+                    monto=monto, factor=factor))
+            elif (detalle.monto, detalle.factor) != (monto, factor):
+                detalle.monto, detalle.factor = monto, factor
+                cambiados.append(detalle)
+        # Completar con ceros una columna que no estaba no es un cambio.
+        vacio = None if sin_monto else Decimal(0)
+        completa = [
+            d for d in nuevos if (d.monto, d.factor) != (vacio, Decimal(0))]
+        if not (cambiados or completa or any(
+                getattr(calificacion, campo) != valor
+                for campo, valor in datos.items())):
+            raise SinCambios
+
+        antes = capturar(calificacion)
+        DetalleFactor.objects.bulk_update(cambiados, ['monto', 'factor'])
+        DetalleFactor.objects.bulk_create(nuevos)
+        for campo, valor in datos.items():
+            setattr(calificacion, campo, valor)
+        calificacion.save(update_fields=[*datos, 'modificada_en'])
+        registrar(
+            usuario=usuario, accion=Auditoria.Accion.MODIFICAR,
+            fuente=Calificacion.Fuente.MANUAL, calificacion=calificacion,
+            anterior=antes)
+    return calificacion
+
+
+def eliminar_calificacion(*, usuario, calificacion_id, version):
+    """Eliminación lógica (C12 p.7): deja la calificación inactiva.
+
+    Conserva el registro y sus factores. Mismas excepciones y garantías que
+    `modificar_calificacion`.
+    """
+    if not puede_administrar(usuario):
+        raise PermissionDenied('Solo el Administrador elimina calificaciones.')
+    with transaction.atomic():
+        calificacion = _bloquear(calificacion_id, version)
+        antes = capturar(calificacion)
+        calificacion.activa = False
+        calificacion.save(update_fields=['activa', 'modificada_en'])
+        registrar(
+            usuario=usuario, accion=Auditoria.Accion.ELIMINAR,
+            fuente=Calificacion.Fuente.MANUAL, calificacion=calificacion,
+            anterior=antes)
     return calificacion

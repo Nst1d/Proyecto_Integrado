@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block titulo %}No se grabó{% endblock %}
+{% block encabezado %}No se grabó{% endblock %}
+{% block contenido %}
+<div class="error" role="alert"><p>{{ mensaje }}</p></div>
+<p><a href="{% url 'calificaciones:detalle' calificacion.pk %}">Ver los datos actuales de la calificación</a></p>
+<p><a href="{% url 'calificaciones:lista' %}">Volver a la consulta</a></p>
+{% endblock %}

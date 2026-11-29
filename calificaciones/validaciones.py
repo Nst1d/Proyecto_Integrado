@@ -48,6 +48,17 @@ def formatear(valor):
     return f'{valor:.{reglas.FACTOR_DECIMALES}f}'.replace('.', ',')
 
 
+def texto_monto(valor):
+    """Monto grabado como texto que vuelve a leerse igual (D-22)."""
+    texto = f'{valor:f}'
+    if '.' in texto:
+        texto = texto.rstrip('0').rstrip('.')
+    entero, _, decimales = texto.partition('.')
+    if len(decimales) == reglas.CIFRAS_AMBIGUAS:
+        decimales += '0'
+    return f'{entero},{decimales}' if decimales else entero
+
+
 def _rechazar_ambiguo(texto):
     coincidencia = _AMBIGUO.fullmatch(texto)
     if coincidencia:

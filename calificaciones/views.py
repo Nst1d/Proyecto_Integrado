@@ -6,6 +6,7 @@ from cuentas.permisos import requiere_consulta
 
 from .calculo import columnas_ajustadas, referencia_de_calculo
 from .selectores import calificaciones_visibles
+from .servicios import motivo_de_proteccion
 
 POR_PAGINA = 25
 
@@ -38,4 +39,5 @@ def detalle(request, pk):
         'calificacion': calificacion,
         'detalles': detalles,
         'con_calculo': calculados is not None,
+        'proteccion': motivo_de_proteccion(calificacion),
     })
