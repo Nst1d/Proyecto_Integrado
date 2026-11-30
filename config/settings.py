@@ -39,7 +39,8 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DJANGO_DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = [h for h in os.getenv('DJANGO_ALLOWED_HOSTS', '').split(',') if h]
+ALLOWED_HOSTS = [h for h in os.getenv(
+    'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h]
 
 
 # Application definition
@@ -105,7 +106,14 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# PostgreSQL. Las credenciales se leen desde .env.
+# PostgreSQL local. Las credenciales se leen desde .env.
+# Esta versión solo admite una base en este equipo.
+SERVIDORES_LOCALES = ('localhost', '127.0.0.1')
+DB_HOST = os.getenv('DB_HOST', '127.0.0.1').strip()
+if DB_HOST.lower() not in SERVIDORES_LOCALES:
+    raise ImproperlyConfigured(
+        'DB_HOST debe ser localhost o 127.0.0.1: esta versión no se conecta'
+        ' a bases de datos remotas.')
 
 _PREFIJO = 'DB_ADMIN_' if BD_ADMINISTRACION else 'DB_'
 if BD_ADMINISTRACION and not (
@@ -116,13 +124,17 @@ if BD_ADMINISTRACION and not (
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'HOST': os.environ['DB_HOST'],
+        'HOST': DB_HOST,
         'PORT': os.getenv('DB_PORT', '5432'),
-        'NAME': os.getenv('DB_NAME', 'postgres'),
+        'NAME': os.getenv('DB_NAME', 'nuam_grupal'),
         'USER': os.environ[f'{_PREFIJO}USER'],
         'PASSWORD': os.environ[f'{_PREFIJO}PASSWORD'],
         'OPTIONS': {
-            'sslmode': os.getenv('DB_SSLMODE', 'require'),
+            # Dirección fija: ni la resolución de «localhost» ni variables
+            # como PGHOSTADDR pueden llevar la conexión a otro equipo.
+            'hostaddr': '127.0.0.1',
+            # La conexión no sale del equipo; la instalación local no usa SSL.
+            'sslmode': 'disable',
             'connect_timeout': 10,
         },
     }
@@ -168,7 +180,6 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
-# Destino de `collectstatic`; en producción los sirve WhiteNoise.
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Sesiones (Django Auth)
@@ -193,11 +204,8 @@ AXES_CLIENT_IP_CALLABLE = 'cuentas.seguridad.ip_del_cliente'
 AXES_USERNAME_CALLABLE = 'cuentas.seguridad.nombre_para_bloqueo'
 AXES_LOCKOUT_CALLABLE = 'cuentas.seguridad.respuesta_bloqueo'
 
-# Proxies propios delante de Django. 0 (local) ignora X-Forwarded-For.
-# Debe verificarse el número real antes de cambiarlo.
-NUAM_PROXIES_CONFIABLES = int(os.getenv('NUAM_PROXIES_CONFIABLES', '0'))
-if NUAM_PROXIES_CONFIABLES < 0:
-    raise ImproperlyConfigured('NUAM_PROXIES_CONFIABLES no puede ser negativo.')
+# Sin proxies delante: se ignora X-Forwarded-For.
+NUAM_PROXIES_CONFIABLES = 0
 
 # Carga CSV (D-10, provisional). El límite de filas mantiene la grabación,
 # fila por fila, dentro de un tiempo razonable.
@@ -208,44 +216,6 @@ NUAM_PETICION_MAXIMA_BYTES = NUAM_CSV_MAXIMO_BYTES + 512 * 1024
 # Frecuencia (D-25, provisional): archivos guardados por usuario en la ventana.
 NUAM_CSV_LIMITE_CARGAS = 10
 NUAM_CSV_VENTANA = timedelta(minutes=10)
-
-# Producción. Se activa a propósito y no depende de DEBUG: las pruebas y el
-# entorno local funcionan por HTTP.
-CSRF_TRUSTED_ORIGINS = [
-    o for o in os.getenv('NUAM_ORIGENES_CSRF', '').split(',') if o]
-if os.getenv('NUAM_PRODUCCION', 'False') == 'True':
-    if DEBUG:
-        raise ImproperlyConfigured(
-            'Producción no admite DJANGO_DEBUG=True.')
-    SECURE_SSL_REDIRECT = True
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-    # HSTS es difícil de revertir: empieza en 0 y se sube a propósito.
-    SECURE_HSTS_SECONDS = int(os.getenv('NUAM_HSTS_SEGUNDOS', '0'))
-    # Solo si un proxy propio termina HTTPS y reescribe esta cabecera.
-    if os.getenv('NUAM_PROXY_HTTPS', 'False') == 'True':
-        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    # Con DEBUG=False Django no escribe los errores en la consola, que es lo
-    # que recogen los servidores.
-    LOGGING = {
-        'version': 1,
-        'disable_existing_loggers': False,
-        'handlers': {'consola': {'class': 'logging.StreamHandler'}},
-        'loggers': {
-            'django.request': {'handlers': ['consola'], 'level': 'ERROR'},
-            'django.security': {'handlers': ['consola'], 'level': 'WARNING'},
-        },
-    }
-    # WhiteNoise va justo después de SecurityMiddleware. Los nombres llevan la
-    # huella del contenido: exige ejecutar `collectstatic` antes de arrancar.
-    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
-    STORAGES = {
-        'default': {
-            'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-        'staticfiles': {
-            'BACKEND':
-                'whitenoise.storage.CompressedManifestStaticFilesStorage'},
-    }
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

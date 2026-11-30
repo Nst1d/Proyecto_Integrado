@@ -1,4 +1,4 @@
-"""Ejecutor de pruebas para bases temporales."""
+"""Ejecutor de pruebas: solo usa y borra bases temporales test_*."""
 from functools import partial
 
 from django.core.exceptions import ImproperlyConfigured
@@ -27,7 +27,7 @@ def exigir_base_de_pruebas(nombre, principal):
 
 
 class EjecutorPooler(DiscoverRunner):
-    """Elimina la base temporal aunque el pooler mantenga una sesión abierta."""
+    """Elimina la base temporal aunque quede una sesión abierta."""
 
     def setup_databases(self, **kwargs):
         principales = {

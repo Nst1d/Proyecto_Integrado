@@ -1,6 +1,6 @@
 -- Rol de ejecución de NUAM con mínimo privilegio.
 --
--- Estado y resultados: docs/12_plan_cierre.md.
+-- Opcional en la versión grupal: la instalación local usa «nuam_grupal».
 --
 -- Se ejecuta con el dueño de las tablas (postgres) y se puede repetir. El rol
 -- queda sin acceso (NOLOGIN) y sin contraseña: ambas cosas las define a mano
