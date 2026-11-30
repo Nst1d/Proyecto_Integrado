@@ -15,7 +15,9 @@ h1, h2 { color: var(--azul-oscuro); line-height: 1.25; margin: 0 0 .5rem; }
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.15rem; }
 a { color: var(--azul); }
-:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+/* Contraste del foco y de los bordes: al menos 3:1 con su fondo. */
+:focus-visible { outline: 3px solid #b45309; outline-offset: 2px; }
+.lateral :focus-visible, .presentacion :focus-visible { outline-color: #fbbf24; }
 
 .saltar { position: absolute; left: -999px; }
 .saltar:focus { left: .5rem; top: .5rem; background: var(--blanco); padding: .5rem 1rem; z-index: 2; }
@@ -63,7 +65,7 @@ dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .formulario .tarjeta { width: min(26rem, 100%); padding: 2rem; }
 .ayuda { color: var(--suave); }
 label { display: block; margin: 1rem 0 .3rem; font-weight: 600; }
-input { width: 100%; min-height: 2.75rem; padding: .6rem .75rem; border: 1px solid #94a3b8; border-radius: .4rem; background: var(--fondo); font: inherit; }
+input { width: 100%; min-height: 2.75rem; padding: .6rem .75rem; border: 1px solid #64748b; border-radius: .4rem; background: var(--fondo); font: inherit; }
 .formulario button { width: 100%; margin-top: 1.5rem; }
 .error { color: #8a1c1c; background: #fdecec; border: 1px solid #c62828; border-radius: .4rem; padding: .75rem; }
 
@@ -79,7 +81,7 @@ input { width: 100%; min-height: 2.75rem; padding: .6rem .75rem; border: 1px sol
 .columnas { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0 .75rem; }
 .campo { margin-bottom: 1rem; }
 .campo .ayuda { margin: .25rem 0 0; font-size: .85rem; }
-select, textarea { width: 100%; min-height: 2.75rem; padding: .6rem .75rem; border: 1px solid #94a3b8; border-radius: .4rem; background: var(--fondo); font: inherit; color: inherit; }
+select, textarea { width: 100%; min-height: 2.75rem; padding: .6rem .75rem; border: 1px solid #64748b; border-radius: .4rem; background: var(--fondo); font: inherit; color: inherit; }
 input[type="radio"], input[type="checkbox"] { flex: none; width: 1.25rem; min-height: 1.25rem; height: 1.25rem; margin: .15rem 0 0; }
 [aria-invalid="true"] { border: 2px solid #c62828; }
 fieldset { margin: 0 0 1rem; padding: 0; border: 0; min-width: 0; }

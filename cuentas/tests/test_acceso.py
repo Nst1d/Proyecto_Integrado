@@ -2,6 +2,7 @@
 import secrets
 
 from django.contrib import admin
+from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.auth.models import Group, User
 from django.test import TestCase, tag
 from django.urls import reverse
@@ -118,6 +119,28 @@ class AdministracionTests(TestCase):
         cls.corredora = Corredora.objects.create(nombre='Corredora A')
         cls.admin = crear_usuario('admin_prueba', ADMINISTRADOR, is_staff=True)
         cls.corredor = crear_usuario('corredor_a', CORREDOR, cls.corredora)
+
+    def test_los_cambios_en_admin_quedan_registrados(self):
+        """HU-08, criterio 6."""
+        self.client.force_login(self.admin)
+        respuesta = self.client.post(
+            reverse('admin:cuentas_corredora_add'),
+            {'nombre': 'Corredora nueva', 'activa': 'on'})
+        self.assertEqual(respuesta.status_code, 302)
+        registro = LogEntry.objects.get()
+        self.assertEqual(
+            (registro.user, registro.action_flag, registro.object_repr),
+            (self.admin, ADDITION, 'Corredora nueva'))
+
+    def test_atras_no_muestra_pantallas_tras_cerrar_sesion(self):
+        """HU-08, criterio 4: el navegador no guarda las pantallas."""
+        self.client.force_login(self.admin)
+        lista = reverse('calificaciones:lista')
+        self.assertIn('no-store', self.client.get(lista)['Cache-Control'])
+        self.client.post(reverse('cuentas:salir'))
+        respuesta = self.client.get(lista)
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn('/cuentas/ingresar/', respuesta['Location'])
 
     def test_las_calificaciones_no_estan_en_admin(self):
         self.assertFalse(admin.site.is_registered(Calificacion))
