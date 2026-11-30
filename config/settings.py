@@ -22,6 +22,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / '.env')
 
+# Credenciales de la base. La aplicación usa DB_USER. Las tareas de
+# administración (migraciones, datos de demostración, pruebas) piden las de
+# DB_ADMIN_* con NUAM_BD_ADMIN=True; pueden guardarse aparte en .env.admin.
+BD_ADMINISTRACION = os.getenv('NUAM_BD_ADMIN', 'False') == 'True'
+if BD_ADMINISTRACION:
+    load_dotenv(BASE_DIR / '.env.admin')
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
@@ -100,14 +107,20 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # PostgreSQL. Las credenciales se leen desde .env.
 
+_PREFIJO = 'DB_ADMIN_' if BD_ADMINISTRACION else 'DB_'
+if BD_ADMINISTRACION and not (
+        os.getenv('DB_ADMIN_USER') and os.getenv('DB_ADMIN_PASSWORD')):
+    raise ImproperlyConfigured(
+        'NUAM_BD_ADMIN=True exige DB_ADMIN_USER y DB_ADMIN_PASSWORD.')
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
         'HOST': os.environ['DB_HOST'],
         'PORT': os.getenv('DB_PORT', '5432'),
         'NAME': os.getenv('DB_NAME', 'postgres'),
-        'USER': os.environ['DB_USER'],
-        'PASSWORD': os.environ['DB_PASSWORD'],
+        'USER': os.environ[f'{_PREFIJO}USER'],
+        'PASSWORD': os.environ[f'{_PREFIJO}PASSWORD'],
         'OPTIONS': {
             'sslmode': os.getenv('DB_SSLMODE', 'require'),
             'connect_timeout': 10,
@@ -155,8 +168,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
-# Destino de `collectstatic`. Servir estos archivos queda a cargo del servidor
-# de producción (pendiente, docs/12).
+# Destino de `collectstatic`; en producción los sirve WhiteNoise.
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Sesiones (Django Auth)
@@ -213,6 +225,27 @@ if os.getenv('NUAM_PRODUCCION', 'False') == 'True':
     # Solo si un proxy propio termina HTTPS y reescribe esta cabecera.
     if os.getenv('NUAM_PROXY_HTTPS', 'False') == 'True':
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # Con DEBUG=False Django no escribe los errores en la consola, que es lo
+    # que recogen los servidores.
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'handlers': {'consola': {'class': 'logging.StreamHandler'}},
+        'loggers': {
+            'django.request': {'handlers': ['consola'], 'level': 'ERROR'},
+            'django.security': {'handlers': ['consola'], 'level': 'WARNING'},
+        },
+    }
+    # WhiteNoise va justo después de SecurityMiddleware. Los nombres llevan la
+    # huella del contenido: exige ejecutar `collectstatic` antes de arrancar.
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {
+            'BACKEND':
+                'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+    }
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

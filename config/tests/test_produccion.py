@@ -3,28 +3,32 @@
 El script docs/sql/nuam_app.sql no se ejecuta aquí: solo se revisa su texto.
 """
 import os
-import re
 import subprocess
 import sys
+import tempfile
 
 from django.apps import apps
 from django.conf import settings
 from django.test import SimpleTestCase, tag
+
+from cuentas.management.commands.comprobar_rol import usuario_de_conexion
+from cuentas.permisos_bd import esperados, sentencias
 
 AJUSTES = (
     'SECURE_SSL_REDIRECT', 'SESSION_COOKIE_SECURE', 'CSRF_COOKIE_SECURE',
     'SECURE_HSTS_SECONDS', 'SECURE_PROXY_SSL_HEADER', 'CSRF_TRUSTED_ORIGINS')
 
 
-def ajustes_con(**entorno):
+def ajustes_con(usuario=False, **entorno):
     """Carga config.settings en otro proceso con esas variables."""
-    codigo = (
-        'from config import settings as s\n'
-        f'print([getattr(s, n, None) for n in {AJUSTES!r}])')
+    mostrar = ("s.DATABASES['default']['USER']" if usuario
+               else f'[getattr(s, n, None) for n in {AJUSTES!r}]')
+    codigo = f'from config import settings as s\nprint({mostrar})'
     base = {
         **os.environ, 'DJANGO_DEBUG': 'False', 'NUAM_PRODUCCION': 'False',
         'NUAM_HSTS_SEGUNDOS': '0', 'NUAM_PROXY_HTTPS': 'False',
-        'NUAM_ORIGENES_CSRF': '', 'PYTHONUTF8': '1', **entorno}
+        'NUAM_ORIGENES_CSRF': '', 'NUAM_BD_ADMIN': 'False',
+        'PYTHONUTF8': '1', **entorno}
     return subprocess.run(
         [sys.executable, '-c', codigo], cwd=settings.BASE_DIR, env=base,
         capture_output=True, text=True, encoding='utf-8', timeout=60)
@@ -54,10 +58,63 @@ class AjustesDeProduccionTests(SimpleTestCase):
             "[True, True, True, 3600, ('HTTP_X_FORWARDED_PROTO', 'https'),"
             " ['https://nuam.example']]", salida.stderr)
 
+    def test_credenciales_de_administracion_solo_si_se_piden(self):
+        entorno = {
+            'DB_USER': 'ejecucion', 'DB_PASSWORD': 'x',
+            'DB_ADMIN_USER': 'duenio', 'DB_ADMIN_PASSWORD': 'y'}
+        for bandera, usuario in (('False', 'ejecucion'), ('True', 'duenio')):
+            salida = ajustes_con(
+                usuario=True, NUAM_BD_ADMIN=bandera, **entorno)
+            self.assertEqual(salida.stdout.strip(), usuario, salida.stderr)
+
+    def test_pedir_administracion_sin_credenciales_no_arranca(self):
+        salida = ajustes_con(
+            NUAM_BD_ADMIN='True', DB_ADMIN_USER='', DB_ADMIN_PASSWORD='')
+        self.assertNotEqual(salida.returncode, 0)
+        self.assertIn('DB_ADMIN_USER', salida.stderr)
+
     def test_produccion_con_debug_no_arranca(self):
         salida = ajustes_con(NUAM_PRODUCCION='True', DJANGO_DEBUG='True')
         self.assertNotEqual(salida.returncode, 0)
         self.assertIn('ImproperlyConfigured', salida.stderr)
+
+
+ESTATICOS = """
+import sys, django
+from django.conf import settings
+django.setup()
+settings.STATIC_ROOT = sys.argv[1]
+from django.core.management import call_command
+from django.templatetags.static import static
+from django.test import Client
+call_command('collectstatic', interactive=False, verbosity=0)
+for nombre in ('css/nuam.css', 'js/ingreso.js', 'admin/css/base.css'):
+    url = static(nombre)
+    r = Client().get(url, HTTP_HOST='localhost', HTTP_X_FORWARDED_PROTO='https',
+                     HTTP_ACCEPT_ENCODING='gzip')
+    print(url != '/static/' + nombre, r.status_code,
+          r.get('Content-Encoding'), 'immutable' in r.get('Cache-Control', ''))
+r = Client().get(static('css/nuam.css'), HTTP_HOST='localhost')
+print(r.status_code)
+"""
+
+
+@tag('sin_bd')
+class EstaticosDeProduccionTests(SimpleTestCase):
+    def test_collectstatic_y_distribucion_con_whitenoise(self):
+        entorno = {
+            **os.environ, 'DJANGO_SETTINGS_MODULE': 'config.settings',
+            'DJANGO_DEBUG': 'False', 'NUAM_PRODUCCION': 'True',
+            'NUAM_PROXY_HTTPS': 'True', 'DJANGO_ALLOWED_HOSTS': 'localhost',
+            'PYTHONUTF8': '1'}
+        with tempfile.TemporaryDirectory() as destino:
+            salida = subprocess.run(
+                [sys.executable, '-c', ESTATICOS, destino],
+                cwd=settings.BASE_DIR, env=entorno, capture_output=True,
+                text=True, encoding='utf-8', timeout=180)
+        self.assertEqual(
+            salida.stdout.splitlines(),
+            ['True 200 gzip True'] * 3 + ['301'], salida.stderr)
 
 
 @tag('sin_bd')
@@ -65,16 +122,8 @@ class ScriptDelRolTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        texto = (settings.BASE_DIR / 'docs/sql/nuam_app.sql').read_text(
-            encoding='utf-8')
-        sql = re.sub(r'--[^\n]*', '', texto)
-        cls.sql = sql
-        cls.permisos = {}
-        for privilegios, tablas in re.findall(
-                r'GRANT ([A-Z, ]+?) ON\s+([a-z_,\s]+?)\s+TO nuam_app', sql):
-            for tabla in re.findall(r'[a-z_]+', tablas):
-                cls.permisos.setdefault(tabla, set()).update(
-                    re.findall(r'[A-Z]+', privilegios))
+        cls.sql = sentencias()
+        cls.permisos = esperados()
 
     def test_cubre_todas_las_tablas_de_la_aplicacion(self):
         tablas = {
@@ -90,6 +139,11 @@ class ScriptDelRolTests(SimpleTestCase):
         for tabla in self.permisos:
             if tabla.startswith(('calificaciones_', 'cargas_', 'auditoria_')):
                 self.assertNotIn('DELETE', self.permisos[tabla], tabla)
+
+    def test_usuario_para_el_pooler(self):
+        for configurado, esperado in (
+                ('postgres.abc', 'nuam_app.abc'), ('postgres', 'nuam_app')):
+            self.assertEqual(usuario_de_conexion(configurado), esperado)
 
     def test_sin_privilegios_amplios_ni_contrasena(self):
         for prohibido in ('ALL', 'TRUNCATE', 'PASSWORD', ' SUPERUSER',
