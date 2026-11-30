@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Consulta de calificaciones - NUAM</title>
+</head>
+
+<body>
+    <h1>Consulta de calificaciones</h1>
+
+    {% for calificacion in calificaciones %}
+    <p>
+        Calificación ID: {{ calificacion.id }}
+    </p>
+    {% empty %}
+    <p>No hay calificaciones registradas.</p>
+    {% endfor %}
+</body>
+
+</html>
