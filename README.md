@@ -63,7 +63,7 @@ El último debe mostrar `postgresql-x64-17` con estado `Running`.
 Ubíquese en la carpeta donde quiera guardarlo (por ejemplo, Documentos) y ejecute:
 
 ```powershell
-git clone https://github.com/Nst1d/Proyecto_Integrado.git
+git clone --branch dev https://github.com/Nst1d/Proyecto_Integrado.git
 ```
 
 ```powershell
@@ -71,6 +71,8 @@ cd Proyecto_Integrado
 ```
 
 Todos los comandos siguientes se ejecutan dentro de esa carpeta.
+
+Esta aplicación está en la rama `dev`. La rama `main` del repositorio contiene otra implementación, publicada por separado, con otra configuración: estas instrucciones no se aplican a ella.
 
 Para subir cambios necesita ser colaborador del repositorio y haber aceptado la invitación (llega por correo o aparece en https://github.com/notifications). La primera vez, Git abrirá el navegador para iniciar sesión **con su propia cuenta**.
 
@@ -224,7 +226,7 @@ No hay recuperación de contraseña por correo (ver la [auditoría](docs/14_audi
 
 | Rama | Para qué |
 |---|---|
-| `main` | Versión estable. Solo cambia con un Pull Request desde `dev` |
+| `main` | Otra implementación; su destino lo debe acordar el equipo |
 | `dev` | Integración del trabajo del grupo |
 | `feature/HU-xx-descripcion` | Su trabajo; una rama por tarea, creada desde `dev` |
 
@@ -264,7 +266,7 @@ git push -u origin feature/HU-02-filtro-instrumento
 
 **Pull Request a `dev`:** en GitHub, presione **Compare & pull request**, elija **base: `dev`** (GitHub propone `main`: cámbielo), describa el cambio y las pruebas, y pida revisión a otra persona. Quien revisa aprueba y fusiona.
 
-**De `dev` a `main`:** cuando `dev` esté probado con la suite completa, abra un Pull Request con **base: `main`** y **compare: `dev`**, también revisado.
+**De `dev` a `main`:** pendiente de acuerdo del equipo. Hoy ambas ramas no comparten historial, así que GitHub no permite abrir ese Pull Request.
 
 Traer a su rama lo nuevo de `dev` (con sus cambios ya guardados en un commit):
 
