@@ -26,7 +26,8 @@ class ArchivoTests(SimpleTestCase):
     def test_vacio_binario_y_codificacion(self):
         self.rechaza(b'', 'vacío')
         for binario in (b'PK\x03\x04resto', b'%PDF-1.7', b'MZ\x90',
-                        archivo(fila()) + b'\x00'):
+                        b'\x7fELF', b'\x1f\x8b\x08', b'Rar!\x1a', b'GIF89a',
+                        b'\x89PNG\r\n', archivo(fila()) + b'\x00'):
             with self.subTest(binario=binario[:6]):
                 self.rechaza(binario, 'no es un CSV')
         latino = archivo(fila(descripcion='año')).decode().encode('latin-1')
@@ -123,6 +124,34 @@ class FilaTests(SimpleTestCase):
                 with self.subTest(campo=campo, texto=texto):
                     self.assertIn(
                         'fórmula', self.errores(fila(**{campo: texto})))
+
+    def test_controles_en_todas_las_celdas(self):
+        casos = (
+            ('instrumento', 'U\x01NO'), ('mercado', 'AC‮N'),
+            ('ejercicio', '20​25'), ('dividendo', 'uno\r\ndos'),
+            ('descripcion', 'texto � dañado'))
+        for campo, valor in casos:
+            with self.subTest(campo=campo):
+                self.assertIn(
+                    f'{campo}: tiene caracteres no permitidos',
+                    self.errores(fila(**{campo: valor})))
+        self.assertEqual(
+            self.errores(fila(descripcion='primera\r\nsegunda')), '')
+
+    def test_codigos_sin_formulas_y_con_largo_maximo(self):
+        for campo in ('mercado', 'instrumento'):
+            with self.subTest(campo=campo):
+                self.assertIn(
+                    'fórmula', self.errores(fila(**{campo: '=CMD()'})))
+                self.assertIn(
+                    'hasta 50', self.errores(fila(**{campo: 'X' * 51})))
+
+    def test_formulas_de_ancho_completo(self):
+        for signo in ('＝', '＋', '－', '＠'):
+            with self.subTest(signo=signo):
+                self.assertIn(
+                    'fórmula',
+                    self.errores(fila(descripcion=f'{signo}SUMA(A1)')))
 
     def test_columnas_de_mas_o_de_menos(self):
         for celdas in (fila()[:-1], [*fila(), '1']):

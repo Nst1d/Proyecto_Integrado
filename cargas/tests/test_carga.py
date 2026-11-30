@@ -78,6 +78,16 @@ class VistaPreviaTests(DatosCarga):
             ('mi.csv', len(contenido), hashlib.sha256(contenido).hexdigest()))
         self.assertEqual(self.acciones(carga), ['CREAR', 'ERROR'])
 
+    def test_el_servicio_exige_extension_csv(self):
+        for nombre in ('datos.xlsx', 'datos.csv.exe', 'sin_extension', ''):
+            with self.subTest(nombre):
+                with self.assertRaisesMessage(ArchivoRechazado, '.csv'):
+                    preparar_carga(
+                        usuario=self.admin, corredora_id=self.a.pk,
+                        tipo=MONTOS, nombre=nombre,
+                        contenido=archivo(fila()))
+        self.assertFalse(CargaCSV.objects.exists())
+
     def test_catalogos(self):
         Instrumento.objects.create(codigo='VIEJO', mercado='ACN', activo=False)
         carga = self.preparar(
@@ -400,6 +410,11 @@ class PantallasTests(DatosCarga):
     def test_tamano_maximo(self):
         """CP-S-02."""
         self.assertContains(self.subir(), 'tamaño máximo')
+        self.assertFalse(CargaCSV.objects.exists())
+
+    def test_peticion_demasiado_grande_no_llega_a_la_vista(self):
+        with override_settings(NUAM_PETICION_MAXIMA_BYTES=100):
+            self.assertEqual(self.subir().status_code, 413)
         self.assertFalse(CargaCSV.objects.exists())
 
     def test_contenido_escapado(self):

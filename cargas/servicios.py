@@ -30,7 +30,7 @@ from calificaciones.validaciones import ErrorValidacion
 from cuentas.models import Corredora
 from cuentas.permisos import puede_administrar
 
-from .lectura import leer_archivo
+from .lectura import ArchivoRechazado, leer_archivo
 from .models import CargaCSV, FilaCarga
 
 Accion = FilaCarga.Accion
@@ -113,6 +113,9 @@ def preparar_carga(*, usuario, corredora_id, tipo, nombre, contenido):
     """
     _exigir_administrador(usuario)
     corredora = _corredora_activa(corredora_id)
+    # Sobre el nombre recibido: `nombre_seguro` completa uno vacío.
+    if not str(nombre or '').strip().lower().endswith('.csv'):
+        raise ArchivoRechazado('El archivo debe ser .csv.')
     filas = leer_archivo(
         contenido, tipo, maximo_bytes=settings.NUAM_CSV_MAXIMO_BYTES,
         maximo_filas=settings.NUAM_CSV_MAXIMO_FILAS)

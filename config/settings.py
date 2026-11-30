@@ -53,7 +53,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
+    'config.seguridad.TamanoDePeticionMiddleware',
+    'config.seguridad.SinCacheMiddleware',
+    'config.errores.SesionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -189,6 +191,8 @@ if NUAM_PROXIES_CONFIABLES < 0:
 # fila por fila, dentro de un tiempo razonable.
 NUAM_CSV_MAXIMO_BYTES = 2 * 1024 * 1024
 NUAM_CSV_MAXIMO_FILAS = 200
+# Petición completa: el archivo más un margen para el resto del formulario.
+NUAM_PETICION_MAXIMA_BYTES = NUAM_CSV_MAXIMO_BYTES + 512 * 1024
 # Frecuencia (D-25, provisional): archivos guardados por usuario en la ventana.
 NUAM_CSV_LIMITE_CARGAS = 10
 NUAM_CSV_VENTANA = timedelta(minutes=10)

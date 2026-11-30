@@ -2,6 +2,9 @@
 
 Usa las mismas funciones de validación y cálculo que el ingreso manual
 (CSV-04, CAL-05). Formato y límites provisionales: D-08, D-10, D-15 y D-22.
+
+Controla formato y contenido. No es un antivirus ni detecta archivos
+maliciosos (docs/12).
 """
 import csv
 import io
@@ -24,13 +27,19 @@ CAMPOS_FIJOS = (
     'dividendo', 'valor_historico', 'descripcion')
 ENCABEZADO = (*CAMPOS_FIJOS, *(f'c{columna}' for columna in COLUMNAS))
 
+MAXIMO_CODIGO = 50  # Mercado e instrumento, como en el modelo.
 MAXIMO_DIVIDENDO = 50
 MAXIMO_DESCRIPCION = 1000
 # Un texto que empieza así puede ejecutarse como fórmula en una planilla.
-INICIOS_DE_FORMULA = ('=', '+', '-', '@')
+# Incluye las variantes de ancho completo que algunas planillas interpretan.
+INICIOS_DE_FORMULA = (
+    '=', '+', '-', '@', '＝', '＋', '－', '＠')
 _FECHA = re.compile(r'[0-9]{2}-[0-9]{2}-[0-9]{4}')
 # Firmas de archivos que no son texto aunque se llamen .csv.
-_FIRMAS_BINARIAS = (b'PK\x03\x04', b'\xd0\xcf\x11\xe0', b'%PDF', b'MZ')
+_FIRMAS_BINARIAS = (
+    b'PK\x03\x04', b'\xd0\xcf\x11\xe0', b'%PDF', b'MZ',  # Office, PDF, Windows
+    b'\x7fELF', b'\x1f\x8b', b'Rar!', b'7z\xbc\xaf',  # Linux y comprimidos
+    b'\x89PNG', b'\xff\xd8\xff', b'GIF8')  # Imágenes
 
 
 class ArchivoRechazado(ValueError):
@@ -117,12 +126,21 @@ def _fila(numero, celdas, tipo):
     valores = {n: c.strip() for n, c in zip(ENCABEZADO, celdas)}
     datos, errores = fila.datos, fila.errores
 
+    # En todas las celdas: sin controles, marcas invisibles ni texto dañado.
+    for nombre, valor in valores.items():
+        permitidos = '\r\n' if nombre == 'descripcion' else ''
+        if '�' in valor or not all(
+                c.isprintable() or c in permitidos for c in valor):
+            errores.append(f'{nombre}: tiene caracteres no permitidos.')
+
     if valores['tipo'].upper() != tipo:
         errores.append(f'tipo: debe decir {tipo}, el tipo elegido al subir.')
     for nombre in ('mercado', 'instrumento'):
         datos[nombre] = valores[nombre].upper()
         if not datos[nombre]:
             errores.append(f'{nombre}: falta el valor.')
+        else:
+            _texto_libre(nombre, datos[nombre], MAXIMO_CODIGO, errores)
     for nombre, funcion in (
             ('ejercicio', validar_ejercicio),
             ('secuencia', validar_secuencia)):
@@ -145,16 +163,8 @@ def _fila(numero, celdas, tipo):
     for nombre, maximo in (
             ('dividendo', MAXIMO_DIVIDENDO),
             ('descripcion', MAXIMO_DESCRIPCION)):
-        texto = valores[nombre]
-        datos[nombre] = texto
-        if texto.startswith(INICIOS_DE_FORMULA):
-            errores.append(
-                f'{nombre}: no puede empezar con =, +, - ni @ (podría'
-                ' ejecutarse como fórmula).')
-        elif not all(c.isprintable() or c in '\r\n' for c in texto):
-            errores.append(f'{nombre}: tiene caracteres no permitidos.')
-        elif len(texto) > maximo:
-            errores.append(f'{nombre}: admite hasta {maximo} caracteres.')
+        datos[nombre] = valores[nombre]
+        _texto_libre(nombre, datos[nombre], maximo, errores)
 
     datos['valor_historico'] = None
     if valores['valor_historico']:
@@ -166,6 +176,15 @@ def _fila(numero, celdas, tipo):
 
     _numeros(fila, valores, tipo)
     return fila
+
+
+def _texto_libre(nombre, texto, maximo, errores):
+    if texto.startswith(INICIOS_DE_FORMULA):
+        errores.append(
+            f'{nombre}: no puede empezar con =, +, - ni @ (podría'
+            ' ejecutarse como fórmula).')
+    elif len(texto) > maximo:
+        errores.append(f'{nombre}: admite hasta {maximo} caracteres.')
 
 
 def _numeros(fila, valores, tipo):
