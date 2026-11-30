@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Carga Masiva CSV - NUAM{% endblock %}
+{% block content %}
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-dark text-white">Carga Masiva de Calificaciones Tributarias (CSV)</div>
+  <div class="card-body">
+    <p class="text-muted small mb-3">
+      Columnas esperadas: <code>ejercicio,mercado,instrumento,fecha_pago,secuencia,numero_dividendo,valor_historico,descripcion,c8..c37</code>.
+      El sistema sanea fórmulas peligrosas (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>) y calcula/valida factores a 8 decimales.
+    </p>
+    <form method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="PREVISUALIZAR">
+      <div class="col-md-5">
+        <label class="form-label">Archivo CSV</label>
+        <input type="file" name="archivo_csv" accept=".csv,text/csv" class="form-control" required>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Modo de cálculo</label>
+        <select name="modo_carga" class="form-select">
+          {% for val, lbl in form.fields.modo_carga.choices %}
+            <option value="{{ val }}" {% if form.modo_carga.value == val %}selected{% endif %}>{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Estrategia ante errores</label>
+        <select name="estrategia" class="form-select">
+          {% for val, lbl in form.fields.estrategia.choices %}
+            <option value="{{ val }}" {% if form.estrategia.value == val %}selected{% endif %}>{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 d-flex justify-content-between">
+        <a href="{% url 'panel' %}" class="btn btn-outline-secondary">← Volver al Mantenedor</a>
+        <button type="submit" class="btn btn-primary fw-semibold">Previsualizar y Validar CSV</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if preview %}
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-light fw-semibold">
+      Previsualización: {{ preview.nombre_archivo }} · Válidas: {{ preview.filas_validas|length }} · Errores: {{ preview.errores|length }}
+    </div>
+    <div class="card-body">
+      {% if preview.bloqueado_por_rechazo_total %}
+        <div class="alert alert-danger">
+          Estrategia <strong>Rechazo Total</strong> activa: se detectaron errores en el archivo y no se grabará ningún registro.
+        </div>
+      {% endif %}
+
+      {% if preview.errores %}
+        <h6 class="text-danger">Filas con error</h6>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-bordered">
+            <thead class="table-danger">
+              <tr><th>Fila CSV</th><th>Secuencia</th><th>Motivo</th></tr>
+            </thead>
+            <tbody>
+              {% for err in preview.errores %}
+                <tr>
+                  <td>{{ err.fila }}</td>
+                  <td>{{ err.secuencia }}</td>
+                  <td>{{ err.motivo }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+      {% if preview.filas_validas %}
+        <h6 class="text-success">Filas válidas listas para grabar</h6>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-striped">
+            <thead class="table-dark">
+              <tr>
+                <th>Fila</th><th>Ejercicio</th><th>Mercado</th><th>Instrumento</th><th>Secuencia</th><th>F8</th><th>F9</th><th>F11</th><th>Descripción</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for fv in preview.filas_validas %}
+                <tr>
+                  <td>{{ fv.numero_fila }}</td>
+                  <td>{{ fv.ejercicio }}</td>
+                  <td>{{ fv.mercado }}</td>
+                  <td>{{ fv.instrumento }}</td>
+                  <td>{{ fv.secuencia }}</td>
+                  <td class="font-monospace">{{ fv.f8_fmt }}</td>
+                  <td class="font-monospace">{{ fv.f9_fmt }}</td>
+                  <td class="font-monospace">{{ fv.f11_fmt }}</td>
+                  <td>{{ fv.descripcion }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+      {% if not preview.bloqueado_por_rechazo_total and preview.filas_validas %}
+        <form method="post" class="text-end">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="CONFIRMAR_CARGA">
+          <button type="submit" class="btn btn-success fw-semibold">Confirmar y Grabar {{ preview.filas_validas|length }} Registro(s)</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

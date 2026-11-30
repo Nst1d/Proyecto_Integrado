@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Ingreso Paso 2 - NUAM{% endblock %}
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-header bg-dark text-white">Paso 2 de 3 · Montos (c8–c37) o Factores Directos</div>
+  <div class="card-body">
+    <p class="text-muted small">
+      Evento: <strong>{{ paso1.instrumento }}</strong> · Ejercicio <strong>{{ paso1.ejercicio }}</strong> · Secuencia <strong>{{ paso1.secuencia }}</strong>.
+      El cálculo divide cada monto por la suma de las columnas <code>c8</code> a <code>c19</code> (redondeo a 8 decimales, <code>ROUND_HALF_UP</code>).
+    </p>
+    {% if error_msg %}
+      <div class="alert alert-danger">{{ error_msg }}</div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Modo de ingreso</label>
+        <select name="modo" class="form-select" style="max-width: 260px;">
+          <option value="MONTOS" {% if modo == "MONTOS" %}selected{% endif %}>Calcular desde Montos (c8–c37)</option>
+          <option value="FACTORES" {% if modo == "FACTORES" %}selected{% endif %}>Ingresar Factores Directos (8 decimales)</option>
+        </select>
+      </div>
+      <div class="row g-2">
+        {% for col_name, f_label, val in campos_c %}
+          <div class="col-6 col-md-3 col-lg-2">
+            <label class="form-label small mb-0">{{ col_name }} ({{ f_label }})</label>
+            <input type="text" name="{{ col_name }}" value="{{ val }}" class="form-control form-control-sm font-monospace">
+          </div>
+        {% endfor %}
+      </div>
+      <div class="mt-4 d-flex justify-content-between">
+        <a href="{% url 'ingreso_paso1' %}" class="btn btn-outline-secondary">← Volver al Paso 1</a>
+        <button type="submit" class="btn btn-primary">Calcular y Revisar Factores →</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Editar Calificación #{{ cal.secuencia }} - NUAM{% endblock %}
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-header bg-dark text-white">
+    Modificar Calificación · {{ cal.instrumento }} ({{ cal.ejercicio }} · Secuencia #{{ cal.secuencia }})
+  </div>
+  <div class="card-body">
+    {% if error_msg %}
+      <div class="alert alert-danger">{{ error_msg }}</div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label">Modo de actualización</label>
+          <select name="modo" class="form-select">
+            <option value="FACTORES" {% if modo == "FACTORES" %}selected{% endif %}>Editar Factores Directos (F8–F37)</option>
+            <option value="MONTOS" {% if modo == "MONTOS" %}selected{% endif %}>Recalcular desde Montos (c8–c37)</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Valor histórico</label>
+          <input type="text" name="valor_historico" value="{{ valor_hist_val }}" class="form-control" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Descripción</label>
+          <input type="text" name="descripcion" value="{{ descripcion_val }}" class="form-control" required>
+        </div>
+      </div>
+
+      <div class="row g-2">
+        {% for col_name, f_label, val in campos_c %}
+          <div class="col-6 col-md-3 col-lg-2">
+            <label class="form-label small mb-0">{{ col_name }} ({{ f_label }})</label>
+            <input type="text" name="{{ col_name }}" value="{{ val }}" class="form-control form-control-sm font-monospace">
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="mt-4 d-flex justify-content-between">
+        <a href="{% url 'panel' %}" class="btn btn-outline-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary fw-semibold">Guardar Cambios y Auditar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

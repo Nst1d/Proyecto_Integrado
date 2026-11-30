@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Mantenedor - NUAM{% endblock %}
+{% block content %}
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <h4 class="mb-0">Mantenedor de Calificaciones Tributarias</h4>
+        <small class="text-muted">Usuario: <strong>{{ user.username }}</strong>{% if corredora %} · Corredora: <strong>{{ corredora.codigo }}</strong>{% endif %}</small>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'carga_masiva' %}" class="btn btn-outline-dark btn-sm fw-semibold">↑ Carga Masiva CSV</a>
+        <a href="{% url 'ingreso_paso1' %}" class="btn btn-warning btn-sm fw-semibold">+ Ingresar (3 pasos)</a>
+      </div>
+    </div>
+
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Mercado</label>
+        <select name="mercado" class="form-select form-select-sm">
+          {% for val, lbl in form.fields.mercado.choices %}
+            <option value="{{ val }}" {% if form.mercado.value == val %}selected{% endif %}>{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Origen</label>
+        <select name="origen" class="form-select form-select-sm">
+          {% for val, lbl in form.fields.origen.choices %}
+            <option value="{{ val }}" {% if form.origen.value == val %}selected{% endif %}>{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Ejercicio</label>
+        <input type="number" name="ejercicio" value="{{ form.ejercicio.value|default:'' }}" class="form-control form-control-sm" placeholder="Ej. 2025">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Instrumento</label>
+        <input type="text" name="instrumento" value="{{ form.instrumento.value|default:'' }}" class="form-control form-control-sm" placeholder="Ej. EMPRESA">
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100">Buscar</button>
+        <a href="{% url 'panel' %}" class="btn btn-outline-secondary btn-sm">Limpiar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body p-0">
+    {% if filas %}
+      <div class="table-responsive">
+        <table class="table table-striped table-hover table-sm align-middle mb-0">
+          <thead class="table-dark">
+            <tr>
+              <th>Acciones</th>
+              <th>Ejer.</th>
+              <th>Mercado</th>
+              <th>Instrumento</th>
+              <th>Secuencia</th>
+              <th>Origen</th>
+              {% for n in rango_factores %}
+                <th class="text-end">F{{ n }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for fila in filas %}
+              <tr>
+                <td class="text-nowrap">
+                  {% if fila.puede_editar %}
+                    <a href="{% url 'editar_calificacion' fila.obj.id %}" class="btn btn-outline-primary btn-sm py-0 px-2">Editar</a>
+                    <form method="post" action="{% url 'eliminar_calificacion' fila.obj.id %}" class="d-inline" onsubmit="return confirm('¿Confirmas eliminar lógicamente la calificación #{{ fila.obj.secuencia }}?');">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Eliminar</button>
+                    </form>
+                  {% else %}
+                    <span class="text-muted small">Solo lectura</span>
+                  {% endif %}
+                </td>
+                <td>{{ fila.obj.ejercicio }}</td>
+                <td>{{ fila.obj.mercado }}</td>
+                <td class="fw-semibold">{{ fila.obj.instrumento }}</td>
+                <td>{{ fila.obj.secuencia }}</td>
+                <td>
+                  {% if fila.es_propia %}
+                    <span class="badge bg-success">{{ fila.origen_label }}</span>
+                  {% else %}
+                    <span class="badge bg-secondary">{{ fila.origen_label }}</span>
+                  {% endif %}
+                </td>
+                {% for fval in fila.factores_fmt %}
+                  <td class="text-end font-monospace small">{{ fval }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-4 text-center text-muted">
+        Sin resultados: «No se encontraron registros para los filtros seleccionados».
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

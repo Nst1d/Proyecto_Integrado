@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Ingreso Paso 1 - NUAM{% endblock %}
+{% block content %}
+<div class="card shadow-sm mx-auto" style="max-width: 720px;">
+  <div class="card-header bg-dark text-white">Paso 1 de 3 · Datos del Evento</div>
+  <div class="card-body">
+    {% if form.errors %}
+      <div class="alert alert-danger">{{ form.errors }}</div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label">Mercado</label>
+          <select name="mercado" class="form-select" required>
+            {% for val, lbl in form.fields.mercado.choices %}
+              <option value="{{ val }}" {% if form.mercado.value == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Instrumento</label>
+          <input type="text" name="instrumento" value="{{ form.instrumento.value|default:'' }}" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Ejercicio</label>
+          <input type="number" name="ejercicio" value="{{ form.ejercicio.value|default:'2025' }}" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Fecha de pago (DD-MM-AAAA o AAAA-MM-DD)</label>
+          <input type="text" name="fecha_pago" value="{{ form.fecha_pago.value|default:'15-05-2025' }}" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Secuencia (> 10.000)</label>
+          <input type="number" name="secuencia" value="{{ form.secuencia.value|default:'10001' }}" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Número de dividendo</label>
+          <input type="number" name="numero_dividendo" value="{{ form.numero_dividendo.value|default:'1' }}" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Valor histórico</label>
+          <input type="text" name="valor_historico" value="{{ form.valor_historico.value|default:'0.00' }}" class="form-control" required>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label">Descripción</label>
+          <input type="text" name="descripcion" value="{{ form.descripcion.value|default:'' }}" class="form-control" required>
+        </div>
+      </div>
+      <div class="mt-4 d-flex justify-content-between">
+        <a href="{% url 'panel' %}" class="btn btn-outline-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary">Siguiente: Montos o Factores →</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

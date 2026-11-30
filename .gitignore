@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+.env
+.vscode/
+.idea/
+venv/
+.coverage
+*.log

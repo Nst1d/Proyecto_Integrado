@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Ingreso Paso 3 - NUAM{% endblock %}
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-header bg-dark text-white">Paso 3 de 3 · Revisión de Factores y Grabación</div>
+  <div class="card-body">
+    <p class="text-muted small">
+      Revisa los 30 factores calculados (puedes ajustar alguno manualmente antes de grabar). La suma de <code>F8</code> a <code>F19</code> no puede superar <code>1,00000000</code>.
+    </p>
+    {% if error_msg %}
+      <div class="alert alert-danger">{{ error_msg }}</div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-2">
+        {% for f_key, f_label, f_val in resumen_factores %}
+          <div class="col-6 col-md-3 col-lg-2">
+            <label class="form-label small mb-0">{{ f_label }}</label>
+            <input type="text" name="{{ f_key }}" value="{{ f_val }}" class="form-control form-control-sm font-monospace">
+          </div>
+        {% endfor %}
+      </div>
+      <div class="mt-4 d-flex justify-content-between">
+        <a href="{% url 'ingreso_paso2' %}" class="btn btn-outline-secondary">← Volver al Paso 2</a>
+        <button type="submit" class="btn btn-success fw-semibold">Confirmar y Grabar Calificación</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
