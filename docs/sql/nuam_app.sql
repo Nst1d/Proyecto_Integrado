@@ -1,18 +1,26 @@
 -- Rol de ejecución de NUAM con mínimo privilegio.
 --
--- NO EJECUTADO NI PROBADO. Requiere autorización: ver docs/12_plan_cierre.md.
+-- Estado y resultados: docs/12_plan_cierre.md.
 --
--- Se ejecuta con el dueño de las tablas (postgres). No contiene contraseña:
--- después se asigna a mano, sin guardarla en archivos del proyecto:
---     ALTER ROLE nuam_app LOGIN PASSWORD '...';
+-- Se ejecuta con el dueño de las tablas (postgres) y se puede repetir. El rol
+-- queda sin acceso (NOLOGIN) y sin contraseña: ambas cosas las define a mano
+-- quien administra la base, sin guardarlas en archivos versionados.
 --
 -- La aplicación usa este rol; las migraciones y `cargar_demo` siguen usando
 -- postgres. Cada migración que cree tablas exige actualizar este archivo.
+--
+-- Las columnas de identidad no requieren permisos sobre sus secuencias.
 
 BEGIN;
 
-CREATE ROLE nuam_app
-    NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nuam_app') THEN
+        CREATE ROLE nuam_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+            NOREPLICATION NOBYPASSRLS;
+    END IF;
+END
+$$;
 
 GRANT USAGE ON SCHEMA public TO nuam_app;
 
@@ -55,16 +63,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
     axes_accessattemptexpiration,
     axes_accessfailurelog,
     axes_accesslog
-TO nuam_app;
-
-GRANT USAGE, SELECT ON SEQUENCE
-    auth_user_id_seq,
-    auth_user_groups_id_seq,
-    axes_accessattempt_id_seq,
-    axes_accessfailurelog_id_seq,
-    axes_accesslog_id_seq,
-    cargas_filacarga_id_seq,
-    django_admin_log_id_seq
 TO nuam_app;
 
 COMMIT;
