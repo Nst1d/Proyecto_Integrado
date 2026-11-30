@@ -56,8 +56,13 @@ SELECT 'CREATE DATABASE nuam_grupal OWNER nuam_grupal ENCODING ''UTF8'' TEMPLATE
   WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'nuam_grupal') \gexec
 "@
     Write-Host '== Creando el usuario y la base local'
-    Write-Host '   Escriba la contraseña de «postgres» que eligió al instalar PostgreSQL.'
-    $sql | & $psql -h 127.0.0.1 -p $Puerto -U postgres -d postgres -W -q -v ON_ERROR_STOP=1 -f -
+    $opciones = @('-h', '127.0.0.1', '-p', "$Puerto", '-U', 'postgres', '-d', 'postgres', '-q', '-v', 'ON_ERROR_STOP=1')
+    # Con PGPASSWORD definida (instalación sin preguntas) no se pide por teclado.
+    if (-not $env:PGPASSWORD) {
+        Write-Host '   Escriba la contraseña de «postgres» que eligió al instalar PostgreSQL.'
+        $opciones += '-W'
+    }
+    $sql | & $psql @opciones -f -
     Test-Resultado 'crear la base (contraseña, puerto o servicio de PostgreSQL)'
 
     $secreta = & $python -c "import secrets; print(secrets.token_urlsafe(50))"
