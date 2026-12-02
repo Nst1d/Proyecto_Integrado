@@ -117,6 +117,91 @@ class FlujoMantenedorYAuditoriaTests(TestCase):
         resp_audit_ok = self.client.get(reverse("auditoria"))
         self.assertEqual(resp_audit_ok.status_code, 200)
 
+    def test_acceso_directo_a_calificacion_de_otra_corredora_denegado(self):
+        self.client.force_login(self.user_b)
+
+        self.assertEqual(
+            self.client.get(reverse("editar_calificacion", args=[self.cal_a.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("eliminar_calificacion", args=[self.cal_a.pk])).status_code,
+            403,
+        )
+        self.cal_a.refresh_from_db()
+        self.assertTrue(self.cal_a.activo)
+
+    def test_registros_bolsa_son_solo_lectura_incluso_para_admin(self):
+        cal_bolsa = CalificacionTributaria.objects.get(corredora__isnull=True)
+        self.client.force_login(self.admin)
+
+        self.assertEqual(
+            self.client.get(reverse("editar_calificacion", args=[cal_bolsa.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("eliminar_calificacion", args=[cal_bolsa.pk])).status_code,
+            403,
+        )
+        cal_bolsa.refresh_from_db()
+        self.assertTrue(cal_bolsa.activo)
+
+    def test_rol_desconocido_no_accede_a_datos_ni_escrituras(self):
+        perfil = self.user_a.perfil
+        perfil.rol = "SUPERVISOR"
+        perfil.save()
+        self.client.force_login(self.user_a)
+
+        resp_panel = self.client.get(reverse("panel"))
+        self.assertNotContains(resp_panel, "EMPRESA-A")
+        self.assertNotContains(resp_panel, "BOLSA-1")
+        self.assertEqual(
+            self.client.get(reverse("editar_calificacion", args=[self.cal_a.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("eliminar_calificacion", args=[self.cal_a.pk])).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get(reverse("ingreso_paso1")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("carga_masiva")).status_code, 403)
+
+    def test_login_con_error_generico_y_logout_bloquea_rutas_protegidas(self):
+        self.user_a.set_password("safe-test-password")
+        self.user_a.save()
+
+        resp_incorrecta = self.client.post(reverse("login"), {
+            "username": "corredor_a",
+            "password": "incorrecta",
+        })
+        self.assertEqual(resp_incorrecta.status_code, 200)
+        self.assertContains(resp_incorrecta, "Usuario o contraseña incorrectos.")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        self.user_a.is_active = False
+        self.user_a.save()
+        resp_inactiva = self.client.post(reverse("login"), {
+            "username": "corredor_a",
+            "password": "safe-test-password",
+        })
+        self.assertEqual(resp_inactiva.status_code, 200)
+        self.assertContains(resp_inactiva, "Usuario o contraseña incorrectos.")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        self.user_a.is_active = True
+        self.user_a.save()
+        resp_correcta = self.client.post(reverse("login"), {
+            "username": "corredor_a",
+            "password": "safe-test-password",
+        })
+        self.assertRedirects(resp_correcta, reverse("panel"))
+        self.assertIn("_auth_user_id", self.client.session)
+
+        self.client.post(reverse("logout"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+        resp_protegida = self.client.get(reverse("panel"))
+        self.assertRedirects(resp_protegida, f"{reverse('login')}?next={reverse('panel')}")
+
     def test_ingreso_3_pasos_edicion_y_eliminacion_logica(self):
         self.client.login(username="corredor_a", password="ClavePrueba123")
 
