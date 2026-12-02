@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Eliminar calificación{% endblock %}
+{% block encabezado %}Eliminar calificación{% endblock %}
+{% block contenido %}
+{% if error %}<div class="error" role="alert" tabindex="-1" id="resumen-errores"><p>{{ error }}</p></div>{% endif %}
+<section class="tarjeta">
+  <h2>Se eliminará esta calificación</h2>
+  <dl>
+    <div><dt>Corredora</dt><dd>{{ calificacion.corredora }}</dd></div>
+    <div><dt>Instrumento</dt><dd>{{ calificacion.evento.instrumento.codigo }}</dd></div>
+    <div><dt>Mercado</dt><dd>{{ calificacion.evento.instrumento.mercado }}</dd></div>
+    <div><dt>Ejercicio</dt><dd>{{ calificacion.evento.ejercicio }}</dd></div>
+    <div><dt>Secuencia</dt><dd>{{ calificacion.evento.secuencia }}</dd></div>
+    <div><dt>Fecha de pago</dt><dd>{{ calificacion.fecha_pago|date:"d-m-Y"|default:"—" }}</dd></div>
+    <div><dt>Suma de factores 8 a 19</dt><dd>{{ suma }}</dd></div>
+  </dl>
+</section>
+<form method="post" action="{% url 'calificaciones:eliminar' calificacion.pk %}" class="ingreso" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="version" value="{{ version }}">
+  <section class="tarjeta confirmacion">
+    <h2>Confirmación</h2>
+    <p>Dejará de aparecer en las consultas. El registro y sus factores se conservan, y la operación queda en la auditoría. Desde la aplicación no se puede deshacer.</p>
+    <label class="opcion"><input type="checkbox" name="confirmo" value="si"> <span>Entiendo y quiero eliminar esta calificación.</span></label>
+  </section>
+  <div class="acciones">
+    <a href="{% url 'calificaciones:detalle' calificacion.pk %}">Cancelar</a>
+    <button type="submit" class="peligro">Eliminar calificación</button>
+  </div>
+</form>
+<script src="{% static 'js/ingreso.js' %}" defer></script>
+{% endblock %}

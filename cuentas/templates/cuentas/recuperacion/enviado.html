@@ -1,0 +1,7 @@
+{% extends "cuentas/recuperacion/base.html" %}
+{% block titulo %}Revise su correo{% endblock %}
+{% block contenido %}
+<h1>Revise su correo</h1>
+<p>Si el correo corresponde a una cuenta activa, recibirá un enlace para definir una nueva contraseña.</p>
+<p class="ayuda">El enlace vence en {{ minutos }} minutos y sirve una sola vez. Si no llega, contacte al administrador.</p>
+{% endblock %}

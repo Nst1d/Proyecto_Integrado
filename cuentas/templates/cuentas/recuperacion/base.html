@@ -1,0 +1,22 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{% endblock %} · NUAM</title>
+  <link rel="stylesheet" href="{% static 'css/nuam.css' %}">
+</head>
+<body>
+  <div class="acceso">
+    <section class="presentacion">
+      <p class="marca">NUAM<span>Mantenedor de Calificaciones Tributarias</span></p>
+    </section>
+    <main class="formulario">
+      <div class="tarjeta">
+        {% block contenido %}{% endblock %}
+        <p><a href="{% url 'cuentas:ingresar' %}">Volver al inicio de sesión</a></p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

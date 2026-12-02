@@ -1,0 +1,30 @@
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*.log
+db.sqlite3
+staticfiles/
+correos/
+media/
+.coverage
+htmlcov/
+
+# Documentos oficiales del curso: no publicar
+docs/*.pdf
+docs/*.docx
+
+# Editor y sistema
+.vscode/
+.claude/
+Thumbs.db
+.DS_Store

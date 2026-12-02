@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Panel principal{% endblock %}
+{% block encabezado %}Panel principal{% endblock %}
+{% block contenido %}
+<p class="resumen">{{ alcance }}</p>
+<ul class="modulos">
+  <li class="tarjeta">
+    <h2><a href="{% url 'calificaciones:lista' %}">Consultar calificaciones</a></h2>
+    <p>Busque por mercado, origen y ejercicio y revise sus factores.</p>
+    <p class="cifra">{{ total }} calificacion{{ total|pluralize:"es" }} vigente{{ total|pluralize }}</p>
+  </li>
+  {% if puede_gestionar %}
+  <li class="tarjeta">
+    <h2><a href="{% url 'calificaciones:ingresar' %}">Ingresar calificación</a></h2>
+    <p>Ingreso en 3 pasos, con cálculo automático de factores.</p>
+  </li>
+  <li class="tarjeta">
+    <h2><a href="{% url 'cargas:inicio' %}">Carga masiva</a></h2>
+    <p>Suba un archivo CSV, revise la vista previa y confirme.</p>
+    {% if pendientes %}<p class="cifra">{{ pendientes }} carga{{ pendientes|pluralize }} suya{{ pendientes|pluralize }} sin confirmar</p>{% endif %}
+  </li>
+  {% endif %}
+  {% if rol == 'Administrador' %}
+  <li class="tarjeta">
+    <h2><a href="{% url 'auditoria:lista' %}">Auditoría</a></h2>
+    <p>Consulte quién creó, modificó, eliminó o cargó cada calificación.</p>
+  </li>
+  <li class="tarjeta">
+    <h2><a href="{% url 'cuentas:usuarios' %}">Usuarios</a></h2>
+    <p>Cree cuentas y asigne rol y corredora.</p>
+  </li>
+  {% endif %}
+</ul>
+{% endblock %}

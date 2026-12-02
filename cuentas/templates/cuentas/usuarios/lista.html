@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Usuarios{% endblock %}
+{% block encabezado %}Usuarios{% endblock %}
+{% block contenido %}
+<div class="acciones barra">
+  <a class="boton" href="{% url 'cuentas:usuario_nuevo' %}">Nuevo usuario</a>
+</div>
+<section class="tarjeta" aria-labelledby="usuarios">
+  <h2 id="usuarios">Cuentas</h2>
+  <p class="resumen">{{ pagina.paginator.count }} cuenta{{ pagina.paginator.count|pluralize }}. Las cuentas no se eliminan: se desactivan.</p>
+  <div class="tabla" role="region" aria-label="Cuentas de usuario" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Usuario</th><th scope="col">Nombre</th><th scope="col">Rol</th><th scope="col">Corredora</th><th scope="col">Estado</th><th scope="col">Último ingreso</th><th scope="col">Acciones</th></tr></thead>
+      <tbody>
+        {% for fila in filas %}{% with u=fila.usuario %}
+        <tr>
+          <th scope="row">{{ u.username }}</th>
+          <td>{{ u.get_full_name|default:"—" }}</td>
+          <td>{{ fila.rol|default:"Sin rol" }}</td>
+          <td>{{ fila.corredora|default:"—" }}</td>
+          <td>{% if u.is_active %}Activa{% else %}Desactivada{% endif %}</td>
+          <td>{{ u.last_login|date:"d-m-Y H:i"|default:"Nunca" }}</td>
+          <td class="enlaces">{% if fila.modificable %}<a href="{% url 'cuentas:usuario_editar' u.pk %}">Modificar<span class="oculto"> {{ u.username }}</span></a>{% else %}—{% endif %}</td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagina.has_other_pages %}
+  <nav class="paginas" aria-label="Páginas">
+    {% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a href="?pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

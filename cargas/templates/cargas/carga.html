@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{% if pendiente %}Vista previa de la carga{% else %}Carga grabada{% endif %}{% endblock %}
+{% block encabezado %}{% if pendiente %}Vista previa de la carga{% else %}Carga grabada{% endif %}{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'cargas:inicio' %}">← Volver a carga masiva</a></p>
+{% if error %}<div class="error" role="alert" tabindex="-1" id="resumen-errores"><p>{{ error }}</p></div>{% endif %}
+<section class="tarjeta">
+  <h2>{{ carga.nombre }}</h2>
+  <dl>
+    <div><dt>Corredora</dt><dd>{{ carga.corredora }}</dd></div>
+    <div><dt>Tipo</dt><dd>{{ carga.get_tipo_display }}</dd></div>
+    <div><dt>Estado</dt><dd>{{ carga.get_estado_display }}</dd></div>
+    <div><dt>Subida</dt><dd>{{ carga.creada_en|date:"d-m-Y H:i" }} por {{ carga.usuario }}</dd></div>
+    {% if carga.grabada_en %}<div><dt>Grabada</dt><dd>{{ carga.grabada_en|date:"d-m-Y H:i" }}</dd></div>{% endif %}
+    <div><dt>Referencia en auditoría</dt><dd>{{ carga.referencia }}</dd></div>
+    <div><dt>SHA-256</dt><dd>{{ carga.sha256 }}</dd></div>
+  </dl>
+  <p><a href="{% url 'cargas:original' carga.pk %}">Descargar archivo original</a> <span class="ayuda">(puede contener texto rechazado: no lo abra como planilla sin revisarlo)</span></p>
+</section>
+{% if anterior %}<p class="aviso">Este mismo archivo ya se grabó para esta corredora el {{ anterior.grabada_en|date:"d-m-Y H:i" }}. Volver a grabarlo no duplica registros.</p>{% endif %}
+<section class="tarjeta">
+  <h2>Filas</h2>
+  <p>{% if pendiente %}Se crearán {{ conteo.CREAR }}, se actualizarán {{ conteo.ACTUALIZAR }}{% else %}Creadas {{ conteo.CREAR }}, actualizadas {{ conteo.ACTUALIZAR }}{% endif %}, sin cambios {{ conteo.SIN_CAMBIOS }} y con error {{ conteo.ERROR }}.</p>
+  {% if pendiente %}<p class="aviso">Las filas con error no se graban. Las válidas se graban todas juntas o ninguna. Al actualizar, la fila reemplaza todos los datos editables: un campo opcional vacío se borra.</p>{% endif %}
+  <div class="tabla" role="region" aria-label="Filas del archivo" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Fila</th><th scope="col">Resultado</th><th scope="col">Instrumento</th><th scope="col">Ejercicio</th><th scope="col">Secuencia</th><th scope="col">Motivo del error</th></tr></thead>
+      <tbody>
+        {% for f in filas %}
+        <tr>
+          <th scope="row">{{ f.numero }}</th>
+          <td>{% if f.calificacion_id and not pendiente %}<a href="{% url 'calificaciones:detalle' f.calificacion_id %}">{{ f.resultado }}<span class="oculto"> fila {{ f.numero }}</span></a>{% else %}{{ f.resultado }}{% endif %}</td>
+          <td>{{ f.datos.instrumento|default:"—" }}</td>
+          <td>{{ f.datos.ejercicio|default:"—"|stringformat:"s" }}</td>
+          <td>{{ f.datos.secuencia|default:"—"|stringformat:"s" }}</td>
+          <td class="motivos">{% for e in f.errores %}<span class="mensaje-error">{{ e }}</span>{% empty %}—{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if confirmable %}
+<form method="post" action="{% url 'cargas:confirmar' carga.pk %}" class="ingreso" novalidate>
+  {% csrf_token %}
+  <section class="tarjeta confirmacion">
+    <h2>Confirmación</h2>
+    <label class="opcion"><input type="checkbox" name="confirmo" value="si"> <span>Revisé la vista previa y quiero grabar {{ validas }} fila{{ validas|pluralize }} válida{{ validas|pluralize }} en {{ carga.corredora }}.</span></label>
+  </section>
+  <div class="acciones">
+    <a href="{% url 'cargas:inicio' %}">Cancelar</a>
+    <button type="submit">Grabar {{ validas }} fila{{ validas|pluralize }}</button>
+  </div>
+</form>
+{% elif pendiente and not validas %}<p class="aviso">No hay filas válidas: corrija el archivo y vuelva a subirlo.</p>
+{% elif pendiente %}<p class="aviso">Solo quien subió el archivo puede confirmarlo.</p>
+{% endif %}
+<script src="{% static 'js/ingreso.js' %}" defer></script>
+{% endblock %}

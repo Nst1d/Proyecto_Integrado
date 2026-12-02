@@ -1,0 +1,8 @@
+{% autoescape off %}Se solicitó definir una nueva contraseña para el usuario {{ user.get_username }} en NUAM.
+
+Abra este enlace antes de {{ minutos }} minutos. Sirve una sola vez:
+
+{{ protocol }}://{{ domain }}{% url 'cuentas:restablecer' uidb64=uid token=token %}
+
+Si no lo solicitó, ignore este mensaje: su contraseña no cambia.
+{% endautoescape %}

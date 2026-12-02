@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}{% if editado %}Modificar usuario{% else %}Nuevo usuario{% endif %}{% endblock %}
+{% block encabezado %}{% if editado %}Modificar usuario: {{ editado.username }}{% else %}Nuevo usuario{% endif %}{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'cuentas:usuarios' %}">← Volver a usuarios</a></p>
+{% if form.errors %}
+<div class="error" role="alert">
+  <p>No se grabó nada. Revise:</p>
+  <ul>
+    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+    {% for campo in form %}{% for error in campo.errors %}<li><a href="#{{ campo.id_for_label }}">{{ campo.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}
+  </ul>
+</div>
+{% endif %}
+<form method="post" class="ingreso" novalidate>
+  {% csrf_token %}
+  <section class="tarjeta">
+    <h2>Datos de la cuenta</h2>
+    <div class="rejilla">
+      {% for campo in form %}{% if campo.name == 'activo' %}
+      <div class="campo"><label class="opcion">{{ campo }} <span>{{ campo.label }}</span></label><p class="ayuda" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p></div>
+      {% else %}{% include "calificaciones/ingreso/campo.html" %}{% endif %}{% endfor %}
+    </div>
+  </section>
+  <div class="acciones">
+    <a href="{% url 'cuentas:usuarios' %}">Cancelar</a>
+    <button type="submit">Guardar usuario</button>
+  </div>
+</form>
+{% endblock %}

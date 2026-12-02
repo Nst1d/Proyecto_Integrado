@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Acceso denegado{% endblock %}
+{% block encabezado %}Acceso denegado{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+  <p>No tiene permiso para acceder a esta página.</p>
+  <p>Si cree que es un error, contacte al administrador.</p>
+  <p><a id="volver" class="boton" href="/">Volver al inicio</a></p>
+  {% if request.path != '/' %}{# Sin bucle si el inicio también falla. #}
+  <div id="redireccion" class="aviso" hidden>
+    <p>Volverá al inicio en <strong data-segundos>5</strong> segundos.</p>
+    <button type="button">Cancelar redirección</button>
+  </div>
+  <p id="redireccion-estado" class="ayuda" role="status"></p>
+  <script src="{% static 'js/redireccion.js' %}" defer></script>
+  {% endif %}
+</section>
+{% endblock %}

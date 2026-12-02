@@ -1,0 +1,29 @@
+{% extends "calificaciones/ingreso/base.html" %}
+{% block paso %}
+<input type="hidden" name="paso" value="1">
+<section class="tarjeta">
+  <h2>Paso 1: antecedentes</h2>
+  <p class="ayuda">Los campos con <span aria-hidden="true">*</span><span class="oculto">asterisco</span> son obligatorios. Instrumentos y corredoras forman un <strong>catálogo provisional de demostración</strong>; no es información oficial de NUAM.</p>
+  <div class="rejilla">
+    {% include "calificaciones/ingreso/campo.html" with campo=form.corredora %}
+    {% include "calificaciones/ingreso/campo.html" with campo=form.instrumento %}
+    {% include "calificaciones/ingreso/campo.html" with campo=form.ejercicio %}
+    {% include "calificaciones/ingreso/campo.html" with campo=form.secuencia %}
+    {% include "calificaciones/ingreso/campo.html" with campo=form.fecha_pago %}
+    {% include "calificaciones/ingreso/campo.html" with campo=form.numero_dividendo %}
+    {% include "calificaciones/ingreso/campo.html" with campo=form.valor_historico %}
+  </div>
+  {% include "calificaciones/ingreso/campo.html" with campo=form.descripcion %}
+  <fieldset class="opciones">
+    <legend>{{ form.metodo.label }} <span class="obligatorio" aria-hidden="true">*</span></legend>
+    {% for opcion in form.metodo %}
+    <label class="opcion">{{ opcion.tag }} <span>{{ opcion.choice_label }}</span></label>
+    {% endfor %}
+    {% for mensaje in form.metodo.errors %}<p class="mensaje-error">{{ mensaje }}</p>{% endfor %}
+  </fieldset>
+</section>
+<div class="acciones">
+  <a href="{{ ruta_consulta }}">Cancelar</a>
+  <button type="submit" name="accion" value="siguiente">Continuar</button>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "calificaciones/ingreso/base.html" %}
+{% block paso %}
+<input type="hidden" name="paso" value="1">
+<section class="tarjeta">
+  <h2>Identificación (no se modifica)</h2>
+  <dl>
+    <div><dt>Corredora</dt><dd>{{ calificacion.corredora }}</dd></div>
+    <div><dt>Instrumento</dt><dd>{{ calificacion.evento.instrumento.codigo }}</dd></div>
+    <div><dt>Mercado</dt><dd>{{ calificacion.evento.instrumento.mercado }}</dd></div>
+    <div><dt>Ejercicio</dt><dd>{{ calificacion.evento.ejercicio }}</dd></div>
+    <div><dt>Secuencia</dt><dd>{{ calificacion.evento.secuencia }}</dd></div>
+  </dl>
+  <p class="ayuda">Si algún dato de identificación está mal, <a href="{% url 'calificaciones:eliminar' calificacion.pk %}">elimine esta calificación</a> e ingrese una nueva.</p>
+</section>
+<section class="tarjeta">
+  <h2>Paso 1: antecedentes</h2>
+  <div class="rejilla">
+    {% include "calificaciones/ingreso/campo.html" with campo=form.fecha_pago %}
+    {% include "calificaciones/ingreso/campo.html" with campo=form.numero_dividendo %}
+    {% include "calificaciones/ingreso/campo.html" with campo=form.valor_historico %}
+  </div>
+  {% include "calificaciones/ingreso/campo.html" with campo=form.descripcion %}
+  <fieldset class="opciones">
+    <legend>{{ form.metodo.label }} <span class="obligatorio" aria-hidden="true">*</span></legend>
+    {% for opcion in form.metodo %}
+    <label class="opcion">{{ opcion.tag }} <span>{{ opcion.choice_label }}</span></label>
+    {% endfor %}
+    {% for mensaje in form.metodo.errors %}<p class="mensaje-error">{{ mensaje }}</p>{% endfor %}
+  </fieldset>
+</section>
+<div class="acciones">
+  <a href="{% url 'calificaciones:detalle' calificacion.pk %}">Cancelar</a>
+  <button type="submit" name="accion" value="siguiente">Continuar</button>
+</div>
+{% endblock %}

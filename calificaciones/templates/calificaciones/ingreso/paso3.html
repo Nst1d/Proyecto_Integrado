@@ -1,0 +1,81 @@
+{% extends "calificaciones/ingreso/base.html" %}
+{% block paso %}
+<input type="hidden" name="paso" value="3">
+<input type="hidden" name="revision" value="{{ revision }}">
+<section class="tarjeta">
+  <h2>Datos interpretados</h2>
+  <dl>
+    <div><dt>Corredora</dt><dd>{{ datos.corredora }}</dd></div>
+    <div><dt>Instrumento</dt><dd>{{ datos.instrumento.codigo }}</dd></div>
+    <div><dt>Mercado</dt><dd>{{ datos.instrumento.mercado }}</dd></div>
+    <div><dt>Ejercicio</dt><dd>{{ datos.ejercicio }}</dd></div>
+    <div><dt>Secuencia</dt><dd>{{ datos.secuencia }}</dd></div>
+    <div><dt>Fecha de pago</dt><dd>{{ datos.fecha_pago|date:"d-m-Y"|default:"—" }}</dd></div>
+    <div><dt>Número de dividendo</dt><dd>{{ datos.numero_dividendo|default:"—" }}</dd></div>
+    <div><dt>Valor histórico</dt><dd>{% if valor_historico is not None %}{{ valor_historico|floatformat:"-8g" }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Descripción</dt><dd>{{ datos.descripcion|default:"—" }}</dd></div>
+    <div><dt>Ingreso</dt><dd>{% if con_montos %}Por montos{% else %}Factores directos{% endif %}</dd></div>
+  </dl>
+</section>
+{% if modificando %}{% include "calificaciones/edicion/cambios.html" %}{% endif %}
+<section class="tarjeta">
+  <h2>Paso 3: factores</h2>
+  {% if con_montos %}
+  <p>Revise los montos interpretados. Puede ajustar un factor; los ajustes quedan marcados y registrados. El sistema no compensa diferencias.</p>
+  {% else %}
+  <p>Escriba los factores. Deje en blanco las columnas que no aplican: valen 0. Coma o punto decimal, hasta 8 decimales.</p>
+  {% endif %}
+
+  {% if suma is not None %}
+  <p class="suma{% if suma_excedida %} excedida{% endif %}" role="status">
+    Suma de factores 8 a 19: <strong>{{ suma }}</strong> (máximo 1).
+    {% if suma_excedida %}Supera el máximo: ajuste antes de grabar.{% else %}Dentro del límite.{% endif %}
+  </p>
+  {% endif %}
+  {% if ajustadas %}<p class="aviso">Columnas ajustadas a mano: <strong>{{ ajustadas|join:", " }}</strong>.</p>{% endif %}
+  {% if todo_cero %}<p class="aviso">Todos los factores están en 0. Confirme que es lo que quiere grabar.</p>{% endif %}
+
+  <div class="tabla" role="region" aria-label="Factores" tabindex="0">
+    <table class="factores">
+      <thead>
+        <tr>
+          <th scope="col">Columna</th>
+          {% if con_montos %}<th scope="col" class="numero">Monto interpretado</th><th scope="col" class="numero">Factor calculado</th>{% endif %}
+          <th scope="col">Factor a grabar</th>
+          {% if con_montos %}<th scope="col">Estado</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in filas %}
+        <tr{% if f.ajustado %} class="ajustada"{% endif %}>
+          <th scope="row">{{ f.columna }}{% if f.columna <= 19 %}<span class="oculto"> (suma)</span>{% endif %}</th>
+          {% if con_montos %}
+          <td class="numero">{{ f.monto|floatformat:"-8g" }}</td>
+          <td class="numero">{{ f.calculado|floatformat:8 }}</td>
+          {% endif %}
+          <td>
+            <label for="{{ f.campo.id_for_label }}" class="oculto">Factor columna {{ f.columna }}</label>
+            {{ f.campo }}
+            {% for mensaje in f.campo.errors %}<p class="mensaje-error">{{ mensaje }}</p>{% endfor %}
+          </td>
+          {% if con_montos %}<td>{% if f.ajustado %}<span class="etiqueta ajuste">Ajustado</span>{% else %}Calculado{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if puede_confirmar %}
+<section class="tarjeta confirmacion">
+  <h2>Confirmación</h2>
+  <p>{% if modificando %}Se modificará la calificación de{% else %}Se grabará para{% endif %} <strong>{{ datos.corredora }}</strong>: {{ datos.instrumento.codigo }}, ejercicio {{ datos.ejercicio }}, secuencia {{ datos.secuencia }}. La operación queda en la auditoría.</p>
+  <label class="opcion"><input type="checkbox" name="confirmo" value="si"> <span>{% if modificando %}Revisé los cambios y quiero guardarlos.{% else %}Revisé los datos y los factores, y quiero grabarlos.{% endif %}</span></label>
+</section>
+{% endif %}
+<div class="acciones">
+  <button type="submit" name="accion" value="atras" class="secundario" formnovalidate>Volver</button>
+  <button type="submit" name="accion" value="siguiente" class="secundario">{% if puede_confirmar %}Actualizar revisión{% else %}Revisar factores{% endif %}</button>
+  {% if puede_confirmar %}<button type="submit" name="accion" value="grabar">{% if modificando %}Confirmar modificación{% else %}Confirmar y grabar{% endif %}</button>{% endif %}
+</div>
+{% endblock %}

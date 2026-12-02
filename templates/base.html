@@ -1,0 +1,57 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}NUAM{% endblock %} · NUAM</title>
+  <link rel="stylesheet" href="{% static 'css/nuam.css' %}">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  <div class="estructura">
+    <header class="lateral">
+      <p class="marca">NUAM<span>Calificaciones tributarias</span></p>
+      {% if rol %}
+      <nav aria-label="Menú principal">
+        <ul>
+          <li><a href="{% url 'panel' %}"{% if request.resolver_match.url_name == 'panel' %} aria-current="page"{% endif %}>Inicio</a></li>
+          <li><a href="{% url 'calificaciones:lista' %}"{% if request.resolver_match.app_name == 'calificaciones' and request.resolver_match.url_name != 'ingresar' %} aria-current="page"{% endif %}>Consultar calificaciones</a></li>
+          {% if puede_gestionar %}
+          <li><a href="{% url 'calificaciones:ingresar' %}"{% if request.resolver_match.url_name == 'ingresar' and request.resolver_match.app_name == 'calificaciones' %} aria-current="page"{% endif %}>Ingresar calificación</a></li>
+          <li><a href="{% url 'cargas:inicio' %}"{% if request.resolver_match.app_name == 'cargas' %} aria-current="page"{% endif %}>Carga masiva</a></li>
+          {% endif %}
+          {% if rol == 'Administrador' %}
+          <li><a href="{% url 'auditoria:lista' %}"{% if request.resolver_match.app_name == 'auditoria' %} aria-current="page"{% endif %}>Auditoría</a></li>
+          {% endif %}
+          {% if rol == 'Administrador' %}
+          <li><a href="{% url 'cuentas:usuarios' %}"{% if 'usuario' in request.resolver_match.url_name %} aria-current="page"{% endif %}>Usuarios</a></li>
+          {% endif %}
+          {% if rol == 'Administrador' and user.is_staff %}
+          <li><a href="{% url 'admin:cuentas_corredora_changelist' %}">Corredoras</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+      {% endif %}
+      {% if user.is_authenticated %}
+      <form class="salir" method="post" action="{% url 'cuentas:salir' %}">
+        {% csrf_token %}
+        <button type="submit">Cerrar sesión</button>
+      </form>
+      {% endif %}
+    </header>
+    <div class="principal">
+      <div class="encabezado">
+        <h1>{% block encabezado %}NUAM{% endblock %}</h1>
+        {% if user.is_authenticated %}
+        <p class="usuario">{{ user.get_username }}{% if rol %} · {{ rol }}{% endif %}{% if mi_corredora %} · {{ mi_corredora }}{% endif %}</p>
+        {% endif %}
+      </div>
+      <main id="contenido">
+        {% for mensaje in messages %}<p class="{% if mensaje.tags == 'success' %}exito{% else %}aviso{% endif %}" role="status">{{ mensaje }}</p>{% endfor %}
+        {% block contenido %}{% endblock %}
+      </main>
+      <footer>Proyecto académico NUAM · datos ficticios{% if base_de_pruebas %} · <strong>BASE DE PRUEBAS TEMPORAL</strong>{% endif %}</footer>
+    </div>
+  </div>
+</body>
+</html>

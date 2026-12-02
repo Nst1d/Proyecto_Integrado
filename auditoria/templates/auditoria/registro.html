@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}Registro de auditoría{% endblock %}
+{% block encabezado %}Registro de auditoría{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'auditoria:lista' %}">Volver a la auditoría</a></p>
+<section class="tarjeta">
+  <h2>{{ registro.get_accion_display }}</h2>
+  <dl>
+    <div><dt>Fecha y hora</dt><dd>{{ registro.fecha_hora|date:"d-m-Y H:i:s" }}</dd></div>
+    <div><dt>Usuario</dt><dd>{{ registro.usuario_nombre }}{% if registro.corredora_usuario_nombre %} ({{ registro.corredora_usuario_nombre }}){% endif %}</dd></div>
+    <div><dt>Corredora afectada</dt><dd>{% if registro.corredora_afectada_nombre %}{{ registro.corredora_afectada_nombre }}{% elif registro.valores_nuevos.origen == 'BOLSA' %}Bolsa{% else %}—{% endif %}</dd></div>
+    <div><dt>Fuente</dt><dd>{{ registro.get_fuente_display }}</dd></div>
+    {% if registro.referencia_archivo %}
+    <div><dt>Referencia al archivo</dt>
+    <dd>{% if carga %}<a href="{% url 'cargas:carga' carga %}">{{ registro.referencia_archivo }}</a>{% else %}{{ registro.referencia_archivo }}{% endif %}</dd></div>
+    {% endif %}
+    {% if registro.calificacion_id %}
+    <div><dt>Registro afectado</dt>
+    <dd><a href="{% url 'calificaciones:detalle' registro.calificacion_id %}">Ver la calificación</a> · <a href="{% url 'auditoria:lista' %}?calificacion={{ registro.calificacion_id }}">Toda su historia</a></dd></div>
+    {% endif %}
+  </dl>
+</section>
+{% if registro.valores_nuevos %}
+<section class="tarjeta">
+  <h2>{% if comparacion %}Valores anteriores y nuevos{% else %}Valores grabados{% endif %}</h2>
+  {% if comparacion %}<p class="ayuda">Las filas marcadas con «Cambió» son las que se modificaron.</p>{% endif %}
+  <div class="tabla" role="region" aria-label="Datos de la calificación" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Dato</th>
+          {% if comparacion %}<th scope="col">Antes</th><th scope="col">Después</th><th scope="col">Estado</th>{% else %}<th scope="col">Valor</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in campos %}
+        <tr{% if f.cambio %} class="cambio"{% endif %}>
+          <th scope="row">{{ f.nombre }}</th>
+          {% if comparacion %}<td>{{ f.antes }}</td><td>{{ f.despues }}</td><td>{% if f.cambio %}Cambió{% else %}Igual{% endif %}</td>{% else %}<td>{{ f.despues }}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if columnas %}
+<section class="tarjeta">
+  <h2>Montos y factores</h2>
+  <div class="tabla" role="region" aria-label="Montos y factores" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Columna</th>
+          {% if comparacion %}<th scope="col" class="numero">Monto antes</th><th scope="col" class="numero">Monto después</th><th scope="col" class="numero">Factor antes</th><th scope="col" class="numero">Factor después</th><th scope="col">Estado</th>{% else %}<th scope="col" class="numero">Monto</th><th scope="col" class="numero">Factor</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in columnas %}
+        <tr{% if c.cambio %} class="cambio"{% endif %}>
+          <th scope="row">{{ c.numero }}</th>
+          {% if comparacion %}<td class="numero">{{ c.monto.antes }}</td><td class="numero">{{ c.monto.despues }}</td><td class="numero">{{ c.factor.antes }}</td><td class="numero">{{ c.factor.despues }}</td><td>{% if c.cambio %}Cambió{% else %}Igual{% endif %}</td>{% else %}<td class="numero">{{ c.monto.despues }}</td><td class="numero">{{ c.factor.despues }}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

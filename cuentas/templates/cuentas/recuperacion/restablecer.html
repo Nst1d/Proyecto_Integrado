@@ -1,0 +1,25 @@
+{% extends "cuentas/recuperacion/base.html" %}
+{% block titulo %}Nueva contraseña{% endblock %}
+{% block contenido %}
+{% if validlink %}
+<h1>Nueva contraseña</h1>
+{% if form.errors %}
+<div class="error" role="alert">
+  <ul>{% for campo in form %}{% for e in campo.errors %}<li>{{ e }}</li>{% endfor %}{% endfor %}</ul>
+</div>
+{% endif %}
+<p class="ayuda">Mínimo 8 caracteres; no use solo números, claves comunes ni sus datos personales.</p>
+<form method="post">
+  {% csrf_token %}
+  <label for="id_new_password1">Nueva contraseña</label>
+  <input id="id_new_password1" name="new_password1" type="password" autocomplete="new-password" required>
+  <label for="id_new_password2">Repita la contraseña</label>
+  <input id="id_new_password2" name="new_password2" type="password" autocomplete="new-password" required>
+  <button type="submit">Guardar contraseña</button>
+</form>
+{% else %}
+<h1>Enlace no válido</h1>
+<p class="error" role="alert">El enlace venció o ya fue utilizado.</p>
+<p><a href="{% url 'cuentas:recuperar' %}">Solicitar un enlace nuevo</a></p>
+{% endif %}
+{% endblock %}
