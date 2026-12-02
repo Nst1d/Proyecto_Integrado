@@ -30,6 +30,16 @@ def _perfil_y_corredora(user):
     return perfil, corredora, rol
 
 
+def _puede_modificar_calificacion(rol, corredora, calificacion):
+    if calificacion.corredora_id is None:
+        return False
+    return rol == "ADMIN" or (
+        rol == "CORREDOR"
+        and corredora
+        and calificacion.corredora_id == corredora.id
+    )
+
+
 def _formatear_factor_es(valor) -> str:
     dec = Decimal(str(valor)).quantize(Decimal("0.00000001"))
     return f"{dec:.8f}".replace(".", ",")
@@ -64,11 +74,10 @@ def panel(request):
     form = FiltroCalificacionForm(request.GET or None)
 
     qs = CalificacionTributaria.objects.filter(activo=True)
-    if rol == "CORREDOR":
-        if corredora:
-            qs = qs.filter(Q(corredora=corredora) | Q(corredora__isnull=True))
-        else:
-            qs = qs.none()
+    if rol == "CORREDOR" and corredora:
+        qs = qs.filter(Q(corredora=corredora) | Q(corredora__isnull=True))
+    elif rol != "ADMIN":
+        qs = qs.none()
 
     if form.is_valid():
         cd = form.cleaned_data
@@ -88,7 +97,7 @@ def panel(request):
         filas.append({
             "obj": item,
             "es_propia": es_propia,
-            "puede_editar": es_propia or rol == "ADMIN",
+            "puede_editar": _puede_modificar_calificacion(rol, corredora, item),
             "origen_label": (
                 "Bolsa"
                 if item.corredora_id is None
@@ -111,7 +120,9 @@ def panel(request):
 
 @login_required
 def ingreso_paso1(request):
-    _, corredora, _ = _perfil_y_corredora(request.user)
+    _, corredora, rol = _perfil_y_corredora(request.user)
+    if rol not in ("CORREDOR", "ADMIN"):
+        return HttpResponseForbidden("Rol sin permisos para ingresar calificaciones.")
     if not corredora:
         messages.error(request, "El usuario actual no tiene una corredora asociada para ingresar calificaciones.")
         return redirect("panel")
@@ -157,6 +168,13 @@ def ingreso_paso1(request):
 
 @login_required
 def ingreso_paso2(request):
+    _, corredora, rol = _perfil_y_corredora(request.user)
+    if rol not in ("CORREDOR", "ADMIN"):
+        return HttpResponseForbidden("Rol sin permisos para ingresar calificaciones.")
+    if not corredora:
+        messages.error(request, "El usuario actual no tiene una corredora asociada para ingresar calificaciones.")
+        return redirect("panel")
+
     borrador = request.session.get(SESSION_INGRESO_KEY)
     if not borrador or not borrador.get("paso1"):
         messages.warning(request, "Completa primero el Paso 1 (Datos del evento).")
@@ -206,7 +224,13 @@ def ingreso_paso2(request):
 
 @login_required
 def ingreso_paso3(request):
-    _, corredora, _ = _perfil_y_corredora(request.user)
+    _, corredora, rol = _perfil_y_corredora(request.user)
+    if rol not in ("CORREDOR", "ADMIN"):
+        return HttpResponseForbidden("Rol sin permisos para ingresar calificaciones.")
+    if not corredora:
+        messages.error(request, "El usuario actual no tiene una corredora asociada para ingresar calificaciones.")
+        return redirect("panel")
+
     borrador = request.session.get(SESSION_INGRESO_KEY)
     if not borrador or not borrador.get("paso1") or not borrador.get("paso2", {}).get("factores"):
         messages.warning(request, "Completa los pasos 1 y 2 antes de revisar y grabar.")
@@ -294,7 +318,7 @@ def editar_calificacion(request, pk: int):
     _, corredora, rol = _perfil_y_corredora(request.user)
     cal = get_object_or_404(CalificacionTributaria, pk=pk, activo=True)
 
-    if rol != "ADMIN" and (not corredora or cal.corredora_id != corredora.id):
+    if not _puede_modificar_calificacion(rol, corredora, cal):
         return HttpResponseForbidden("No tiene permisos para modificar esta calificación.")
 
     modo = "FACTORES"
@@ -363,7 +387,7 @@ def eliminar_calificacion(request, pk: int):
     _, corredora, rol = _perfil_y_corredora(request.user)
     cal = get_object_or_404(CalificacionTributaria, pk=pk, activo=True)
 
-    if rol != "ADMIN" and (not corredora or cal.corredora_id != corredora.id):
+    if not _puede_modificar_calificacion(rol, corredora, cal):
         return HttpResponseForbidden("No tiene permisos para eliminar esta calificación.")
 
     antes = _serializar_calificacion(cal)
@@ -389,7 +413,9 @@ def eliminar_calificacion(request, pk: int):
 @login_required
 def carga_masiva(request):
     _, corredora, rol = _perfil_y_corredora(request.user)
-    if rol == "CORREDOR" and not corredora:
+    if rol not in ("CORREDOR", "ADMIN"):
+        return HttpResponseForbidden("Rol sin permisos para carga masiva.")
+    if not corredora:
         messages.error(request, "El usuario actual no tiene una corredora asociada para carga masiva.")
         return redirect("panel")
 
